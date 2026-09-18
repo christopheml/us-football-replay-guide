@@ -33,8 +33,15 @@ class MustWatchDigest(
         val picks = games
             .filter { (it.interest?.value ?: 0) >= settings.digestThreshold }
             .sortedByDescending { it.interest?.value ?: 0 }
-            // Drop the outcome entirely: nothing that reaches a notification can spoil a game.
-            .map { it.copy(result = null) }
+            // Drop everything that could spoil a game: the score, and the season records, which
+            // give the winner away just as surely.
+            .map {
+                it.copy(
+                    result = null,
+                    home = it.home.copy(record = null),
+                    away = it.away.copy(record = null),
+                )
+            }
         return Digest(date = date, generatedOn = date, games = picks, allGamesPlayed = games.size)
     }
 

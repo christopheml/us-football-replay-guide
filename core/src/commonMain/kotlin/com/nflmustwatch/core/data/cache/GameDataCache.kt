@@ -5,6 +5,7 @@ import com.nflmustwatch.core.model.GameInsights
 import com.nflmustwatch.core.model.InterestScore
 import com.nflmustwatch.core.model.SeasonWeek
 import kotlin.time.Instant
+import kotlinx.serialization.Serializable
 
 /**
  * Persistence contract for everything the app fetches. Implemented in memory here and backed by
@@ -28,11 +29,13 @@ interface GameDataCache {
     suspend fun clear()
 }
 
+@Serializable
 data class CachedSchedule(
     val games: List<Game>,
     val fetchedAt: Instant,
 )
 
+@Serializable
 data class CachedRating(
     val score: InterestScore,
     val insights: GameInsights,

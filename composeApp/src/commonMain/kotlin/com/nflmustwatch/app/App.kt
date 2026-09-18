@@ -1,0 +1,161 @@
+package com.nflmustwatch.app
+
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import com.nflmustwatch.app.theme.NflMustWatchTheme
+import com.nflmustwatch.app.ui.AppIcons
+import com.nflmustwatch.app.ui.Strings
+import com.nflmustwatch.app.ui.detail.GameDetailScreen
+import com.nflmustwatch.app.ui.detail.GameDetailViewModel
+import com.nflmustwatch.app.ui.mustwatch.MustWatchScreen
+import com.nflmustwatch.app.ui.mustwatch.MustWatchViewModel
+import com.nflmustwatch.app.ui.schedule.ScheduleScreen
+import com.nflmustwatch.app.ui.schedule.ScheduleViewModel
+import com.nflmustwatch.app.ui.settings.SettingsScreen
+import com.nflmustwatch.app.ui.settings.SettingsViewModel
+import com.nflmustwatch.core.model.Game
+
+private object Routes {
+    const val HOME = "home"
+    const val SETTINGS = "settings"
+    const val GAME = "game"
+}
+
+private const val TAB_SCHEDULE = 0
+private const val TAB_MUST_WATCH = 1
+
+/** Entry point shared by Android and iOS. */
+@Composable
+fun App(startOnMustWatch: Boolean = false) {
+    NflMustWatchTheme {
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.background,
+        ) {
+            val navController = rememberNavController()
+            // The game being looked at is passed in memory rather than through the route: it
+            // keeps the detail screen typed, and there is nothing to parse or to get wrong.
+            var selectedGame by remember { mutableStateOf<Game?>(null) }
+
+            NavHost(navController = navController, startDestination = Routes.HOME) {
+                composable(Routes.HOME) {
+                    HomeScreen(
+                        startOnMustWatch = startOnMustWatch,
+                        onGameClick = { game ->
+                            selectedGame = game
+                            navController.navigate(Routes.GAME)
+                        },
+                        onSettingsClick = { navController.navigate(Routes.SETTINGS) },
+                    )
+                }
+
+                composable(Routes.SETTINGS) {
+                    val graph = AppServices.graph
+                    SettingsScreen(
+                        viewModel = viewModel { SettingsViewModel(graph.preferences) },
+                        onBack = { navController.popBackStack() },
+                    )
+                }
+
+                composable(Routes.GAME) {
+                    val graph = AppServices.graph
+                    val game = selectedGame
+                    if (game == null) {
+                        // Only reachable after the process was killed while on this screen.
+                        LaunchedEffect(Unit) { navController.popBackStack() }
+                    } else {
+                        GameDetailScreen(
+                            viewModel = viewModel(key = "detail-${game.id}") {
+                                GameDetailViewModel(
+                                    repository = graph.repository,
+                                    preferences = graph.preferences,
+                                    game = game,
+                                )
+                            },
+                            onBack = { navController.popBackStack() },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun HomeScreen(
+    startOnMustWatch: Boolean,
+    onGameClick: (Game) -> Unit,
+    onSettingsClick: () -> Unit,
+) {
+    val graph = AppServices.graph
+    var tab by rememberSaveable {
+        mutableStateOf(if (startOnMustWatch) TAB_MUST_WATCH else TAB_SCHEDULE)
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(Strings.appName) },
+                actions = {
+                    IconButton(onClick = onSettingsClick) {
+                        Icon(AppIcons.Sliders, contentDescription = Strings.settings)
+                    }
+                },
+            )
+        },
+        bottomBar = {
+            NavigationBar {
+                NavigationBarItem(
+                    selected = tab == TAB_SCHEDULE,
+                    onClick = { tab = TAB_SCHEDULE },
+                    icon = { Icon(AppIcons.Calendar, contentDescription = null) },
+                    label = { Text(Strings.tabSchedule) },
+                )
+                NavigationBarItem(
+                    selected = tab == TAB_MUST_WATCH,
+                    onClick = { tab = TAB_MUST_WATCH },
+                    icon = { Icon(AppIcons.Star, contentDescription = null) },
+                    label = { Text(Strings.tabMustWatch) },
+                )
+            }
+        },
+    ) { padding ->
+        when (tab) {
+            TAB_MUST_WATCH -> MustWatchScreen(
+                viewModel = viewModel { MustWatchViewModel(graph.repository, graph.preferences) },
+                onGameClick = onGameClick,
+                modifier = Modifier.padding(top = padding.calculateTopPadding()),
+                contentPadding = padding,
+            )
+            else -> ScheduleScreen(
+                viewModel = viewModel { ScheduleViewModel(graph.repository, graph.preferences) },
+                onGameClick = onGameClick,
+                modifier = Modifier.padding(top = padding.calculateTopPadding()),
+                contentPadding = padding,
+            )
+        }
+    }
+}

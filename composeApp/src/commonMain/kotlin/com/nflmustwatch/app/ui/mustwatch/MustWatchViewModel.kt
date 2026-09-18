@@ -1,0 +1,91 @@
+package com.nflmustwatch.app.ui.mustwatch
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.nflmustwatch.core.data.GameRepository
+import com.nflmustwatch.core.data.settings.AppPreferences
+import com.nflmustwatch.core.data.settings.UserSettings
+import com.nflmustwatch.core.model.Game
+import com.nflmustwatch.core.model.SeasonPhase
+import com.nflmustwatch.core.model.SeasonWeek
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.days
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+/**
+ * The shortlist: everything played over the past week, best first. This is the screen the morning
+ * notification opens onto.
+ */
+class MustWatchViewModel(
+    private val repository: GameRepository,
+    private val preferences: AppPreferences,
+    private val clock: Clock = Clock.System,
+) : ViewModel() {
+
+    data class UiState(
+        val games: List<Game> = emptyList(),
+        val loading: Boolean = true,
+        val failed: Boolean = false,
+        val settings: UserSettings = UserSettings(),
+    )
+
+    private val _state = MutableStateFlow(UiState())
+    val state: StateFlow<UiState> = _state.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            preferences.settings.collect { settings -> _state.update { it.copy(settings = settings) } }
+        }
+        load(refresh = false)
+    }
+
+    fun refresh() = load(refresh = true)
+
+    private fun load(refresh: Boolean) {
+        viewModelScope.launch {
+            _state.update { it.copy(loading = true, failed = false) }
+            val current = repository.currentWeek()
+            val weeks = listOfNotNull(current, current.previous())
+            val since = clock.now() - LOOKBACK
+
+            val games = weeks
+                .mapNotNull { repository.schedule(it, refresh).getOrNull() }
+                .flatten()
+                .distinctBy { it.id }
+                .filter { it.isRateable && it.kickoff >= since }
+
+            if (games.isEmpty()) {
+                _state.update { it.copy(games = emptyList(), loading = false) }
+                return@launch
+            }
+
+            _state.update { it.copy(games = games.sortedByDescending { game -> game.kickoff }) }
+
+            // Stay in the loading state until every rating has landed, otherwise the screen
+            // flashes "nothing to watch" while the box scores are still being fetched.
+            repository.rateWeek(games, refresh = false) { rated ->
+                _state.update { state ->
+                    val updated = state.games.map { game ->
+                        if (game.id == rated.gameId) game.copy(interest = rated.score) else game
+                    }
+                    state.copy(games = updated.sortedByDescending { it.interest?.value ?: -1 })
+                }
+            }
+            _state.update { it.copy(loading = false) }
+        }
+    }
+
+    private fun SeasonWeek.previous(): SeasonWeek? = when {
+        number > 1 -> copy(number = number - 1)
+        phase == SeasonPhase.POSTSEASON -> SeasonWeek(year, SeasonPhase.REGULAR, 18)
+        else -> null
+    }
+
+    private companion object {
+        val LOOKBACK = 8.days
+    }
+}

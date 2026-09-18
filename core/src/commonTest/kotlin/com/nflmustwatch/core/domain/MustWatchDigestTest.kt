@@ -49,8 +49,8 @@ class MustWatchDigestTest {
         id = id,
         week = week,
         kickoff = Instant.parse("2025-09-21T17:00:00Z"),
-        home = Team(id = "h$id", abbreviation = home, displayName = home, shortName = home),
-        away = Team(id = "a$id", abbreviation = away, displayName = away, shortName = away),
+        home = Team(id = "h$id", abbreviation = home, displayName = home, shortName = home, record = "3-0"),
+        away = Team(id = "a$id", abbreviation = away, displayName = away, shortName = away, record = "1-2"),
         status = GameStatus(state = GameState.FINAL, period = 4),
         result = GameResult(homeScore = 31, awayScore = 28, winnerTeamId = "h$id"),
         interest = score?.let { InterestScore(value = it, tier = InterestTier.of(it)) },
@@ -83,7 +83,12 @@ class MustWatchDigestTest {
         ).forDate(LocalDate(2025, 9, 21), timeZone)
 
         assertTrue(digest.games.isNotEmpty())
-        digest.games.forEach { assertNull(it.result, "${it.matchup} still carries its score") }
+        digest.games.forEach { game ->
+            assertNull(game.result, "${game.matchup} still carries its score")
+            // A 3-0 next to a 1-2 says who won just as loudly as the score does.
+            assertNull(game.home.record, "${game.matchup} still carries a record")
+            assertNull(game.away.record, "${game.matchup} still carries a record")
+        }
     }
 
     @Test

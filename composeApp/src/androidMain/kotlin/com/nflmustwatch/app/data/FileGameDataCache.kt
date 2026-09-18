@@ -1,0 +1,91 @@
+package com.nflmustwatch.app.data
+
+import com.nflmustwatch.core.data.cache.CachedRating
+import com.nflmustwatch.core.data.cache.CachedSchedule
+import com.nflmustwatch.core.data.cache.GameDataCache
+import com.nflmustwatch.core.model.Game
+import com.nflmustwatch.core.model.GameInsights
+import com.nflmustwatch.core.model.InterestScore
+import com.nflmustwatch.core.model.SeasonWeek
+import java.io.File
+import kotlin.time.Instant
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+
+/**
+ * Disk cache, so a rating computed once survives restarts — and so the morning digest can run
+ * without refetching a whole week of box scores.
+ */
+class FileGameDataCache(private val file: File) : GameDataCache {
+
+    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+    private val mutex = Mutex()
+    private var snapshot: Snapshot? = null
+
+    @Serializable
+    private data class Snapshot(
+        val schedules: Map<String, CachedSchedule> = emptyMap(),
+        val ratings: Map<String, CachedRating> = emptyMap(),
+    )
+
+    override suspend fun schedule(week: SeasonWeek): CachedSchedule? =
+        mutex.withLock { load().schedules[week.key()] }
+
+    override suspend fun putSchedule(week: SeasonWeek, games: List<Game>, fetchedAt: Instant) {
+        mutex.withLock {
+            val current = load()
+            save(
+                current.copy(
+                    schedules = current.schedules + (week.key() to CachedSchedule(games, fetchedAt)),
+                ),
+            )
+        }
+    }
+
+    override suspend fun rating(gameId: String): CachedRating? =
+        mutex.withLock { load().ratings[gameId] }
+
+    override suspend fun putRating(gameId: String, score: InterestScore, insights: GameInsights) {
+        mutex.withLock {
+            val current = load()
+            save(current.copy(ratings = current.ratings + (gameId to CachedRating(score, insights))))
+        }
+    }
+
+    override suspend fun allRatings(): Map<String, CachedRating> = mutex.withLock { load().ratings }
+
+    override suspend fun clear() {
+        mutex.withLock {
+            snapshot = Snapshot()
+            withContext(Dispatchers.IO) { file.delete() }
+        }
+    }
+
+    private suspend fun load(): Snapshot {
+        snapshot?.let { return it }
+        val loaded = withContext(Dispatchers.IO) {
+            runCatching {
+                if (file.exists()) json.decodeFromString(Snapshot.serializer(), file.readText())
+                else Snapshot()
+            }.getOrElse { Snapshot() }
+        }
+        snapshot = loaded
+        return loaded
+    }
+
+    private suspend fun save(updated: Snapshot) {
+        snapshot = updated
+        withContext(Dispatchers.IO) {
+            runCatching {
+                file.parentFile?.mkdirs()
+                file.writeText(json.encodeToString(Snapshot.serializer(), updated))
+            }
+        }
+    }
+
+    private fun SeasonWeek.key(): String = "$year-${phase.name}-$number"
+}

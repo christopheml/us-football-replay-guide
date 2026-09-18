@@ -1,0 +1,22 @@
+package com.nflmustwatch.app
+
+import androidx.compose.ui.window.ComposeUIViewController
+import com.nflmustwatch.core.CoreFactory
+import com.nflmustwatch.core.data.settings.InMemoryAppPreferences
+import platform.UIKit.UIViewController
+
+/**
+ * iOS entry point. The shared UI already runs here; what iOS still lacks is persistent settings
+ * and a background refresh, which is why the digest is Android-only for now.
+ */
+fun MainViewController(): UIViewController {
+    if (!AppServices.isInstalled) {
+        AppServices.install(
+            AppGraph(
+                repository = CoreFactory.createGameRepository(),
+                preferences = InMemoryAppPreferences(),
+            ),
+        )
+    }
+    return ComposeUIViewController { App() }
+}

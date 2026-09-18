@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Compose owns the UI; this only needs to avoid a flash of the wrong colour at launch. -->
+    <style name="Theme.NflMustWatch" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:statusBarColor">@color/launch_background</item>
+        <item name="android:navigationBarColor">@color/launch_background</item>
+        <item name="android:windowBackground">@color/launch_background</item>
+    </style>
+</resources>

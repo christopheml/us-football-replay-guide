@@ -1,0 +1,48 @@
+package com.nflmustwatch.app
+
+import android.app.Application
+import android.content.Context
+import com.nflmustwatch.app.data.DataStoreAppPreferences
+import com.nflmustwatch.app.data.FileGameDataCache
+import com.nflmustwatch.app.notifications.DigestNotifier
+import com.nflmustwatch.app.notifications.DigestScheduler
+import com.nflmustwatch.core.CoreFactory
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+
+class NflMustWatchApplication : Application() {
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    override fun onCreate() {
+        super.onCreate()
+        AndroidAppContext.install(this)
+
+        val preferences = DataStoreAppPreferences(this)
+        val cache = FileGameDataCache(filesDir.resolve("game-cache.json"))
+        AppServices.install(
+            AppGraph(
+                repository = CoreFactory.createGameRepository(cache = cache),
+                preferences = preferences,
+            ),
+        )
+
+        DigestNotifier.createChannel(this)
+        scope.launch { DigestScheduler.sync(this@NflMustWatchApplication, preferences.current()) }
+    }
+}
+
+/** Lets the shared code reach the application context without passing it through every layer. */
+object AndroidAppContext {
+
+    private var application: Context? = null
+
+    fun install(context: Context) {
+        application = context.applicationContext
+    }
+
+    val context: Context
+        get() = application ?: error("AndroidAppContext.install() was not called")
+}

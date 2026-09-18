@@ -24,3 +24,4 @@ val skipAndroidApp = (providers.gradleProperty("skipAndroidApp").orNull ?: "fals
 if (!skipAndroidApp) {
     include(":composeApp")
 }
+

@@ -1,0 +1,43 @@
+package com.nflmustwatch.app.theme
+
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.unit.dp
+
+/**
+ * Material 3 with an expressive bias: generous corner radii and tonal containers, which is what
+ * makes a dense list of games readable at a glance.
+ */
+private val AppShapes = Shapes(
+    extraSmall = RoundedCornerShape(8.dp),
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(18.dp),
+    large = RoundedCornerShape(26.dp),
+    extraLarge = RoundedCornerShape(32.dp),
+)
+
+@Composable
+fun NflMustWatchTheme(
+    darkTheme: Boolean = isSystemInDarkTheme(),
+    /** Material You: follow the wallpaper on Android 12+, when the user allows it. */
+    dynamicColor: Boolean = true,
+    content: @Composable () -> Unit,
+) {
+    val scheme: ColorScheme = dynamicColorScheme(darkTheme).takeIf { dynamicColor }
+        ?: if (darkTheme) DarkColors else LightColors
+
+    MaterialTheme(
+        colorScheme = scheme,
+        shapes = AppShapes,
+        typography = MaterialTheme.typography,
+        content = content,
+    )
+}
+
+/** Wallpaper-derived colours where the platform offers them, null everywhere else. */
+@Composable
+internal expect fun dynamicColorScheme(darkTheme: Boolean): ColorScheme?

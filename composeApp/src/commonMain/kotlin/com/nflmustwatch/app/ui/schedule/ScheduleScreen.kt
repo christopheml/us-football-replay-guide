@@ -1,0 +1,179 @@
+package com.nflmustwatch.app.ui.schedule
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.nflmustwatch.app.ui.AppIcons
+import com.nflmustwatch.app.ui.Formatting
+import com.nflmustwatch.app.ui.Strings
+import com.nflmustwatch.app.ui.components.GameCard
+import com.nflmustwatch.core.model.Game
+import com.nflmustwatch.core.model.SeasonWeek
+
+/** Season view: pick a week, see every game of that week with its rating. */
+@Composable
+fun ScheduleScreen(
+    viewModel: ScheduleViewModel,
+    onGameClick: (Game) -> Unit,
+    modifier: Modifier = Modifier,
+    contentPadding: PaddingValues = PaddingValues(0.dp),
+) {
+    val state by viewModel.state.collectAsState()
+
+    Column(modifier = modifier.fillMaxSize()) {
+        WeekSelector(
+            weeks = state.weeks,
+            selected = state.selectedWeek,
+            onSelect = viewModel::selectWeek,
+            onRefresh = viewModel::refresh,
+        )
+
+        if (state.ratingInProgress) {
+            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+        }
+
+        // The list owns the remaining height; the week selector stays pinned above it.
+        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            when {
+                state.loading && state.games.isEmpty() -> CenteredBox { CircularProgressIndicator() }
+
+                state.failed && state.games.isEmpty() -> CenteredBox {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Text(
+                            text = Strings.loadError,
+                            style = MaterialTheme.typography.bodyLarge,
+                            textAlign = TextAlign.Center,
+                        )
+                        Button(onClick = viewModel::refresh) { Text(Strings.retry) }
+                    }
+                }
+
+                state.games.isEmpty() -> CenteredBox {
+                    Text(Strings.emptyWeek, style = MaterialTheme.typography.bodyLarge)
+                }
+
+                else -> GameList(
+                    games = state.games,
+                    isRevealed = { state.settings.isRevealed(it) },
+                    ratingInProgress = state.ratingInProgress,
+                    onGameClick = onGameClick,
+                    contentPadding = contentPadding,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun GameList(
+    games: List<Game>,
+    isRevealed: (String) -> Boolean,
+    ratingInProgress: Boolean,
+    onGameClick: (Game) -> Unit,
+    contentPadding: PaddingValues,
+) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(
+            start = 16.dp,
+            end = 16.dp,
+            top = 12.dp,
+            bottom = 24.dp + contentPadding.calculateBottomPadding(),
+        ),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        // Games are grouped by day, the way a fan thinks about a week.
+        val byDay = games.groupBy { Formatting.date(it.kickoff) }
+        byDay.forEach { (day, dayGames) ->
+            item(key = "day-$day") {
+                Text(
+                    text = Formatting.dayHeader(day),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(top = 8.dp, bottom = 2.dp),
+                )
+            }
+            items(dayGames, key = { it.id }) { game ->
+                GameCard(
+                    game = game,
+                    revealed = isRevealed(game.id),
+                    ratingInProgress = ratingInProgress,
+                    onClick = { onGameClick(game) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun WeekSelector(
+    weeks: List<SeasonWeek>,
+    selected: SeasonWeek?,
+    onSelect: (SeasonWeek) -> Unit,
+    onRefresh: () -> Unit,
+) {
+    if (weeks.isEmpty()) return
+    val listState = rememberLazyListState()
+
+    // Follow the selection, so the current week is visible when the screen opens.
+    LaunchedEffect(selected) {
+        val index = weeks.indexOf(selected)
+        if (index >= 0) listState.animateScrollToItem(index)
+    }
+
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        LazyRow(
+            state = listState,
+            modifier = Modifier.weight(1f),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            items(weeks, key = { "${it.phase}-${it.number}" }) { week ->
+                FilterChip(
+                    selected = week == selected,
+                    onClick = { onSelect(week) },
+                    label = { Text(Strings.weekShort(week)) },
+                )
+            }
+        }
+        IconButton(onClick = onRefresh, modifier = Modifier.padding(end = 4.dp)) {
+            Icon(AppIcons.Refresh, contentDescription = Strings.refresh)
+        }
+    }
+}
+
+@Composable
+private fun CenteredBox(content: @Composable () -> Unit) {
+    Box(
+        modifier = Modifier.fillMaxSize().padding(32.dp),
+        contentAlignment = Alignment.Center,
+    ) { content() }
+}
