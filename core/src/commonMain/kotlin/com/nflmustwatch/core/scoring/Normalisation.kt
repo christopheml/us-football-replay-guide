@@ -1,0 +1,33 @@
+package com.nflmustwatch.core.scoring
+
+/**
+ * Maps [value] onto 0.0..1.0, reaching 0 at or below [floor] and 1 at or above [ceiling].
+ * Everything the engine measures goes through this so that a single freakish statistic can never
+ * dominate the score.
+ */
+internal fun ramp(value: Double, floor: Double, ceiling: Double): Double {
+    if (ceiling <= floor) return if (value >= ceiling) 1.0 else 0.0
+    return ((value - floor) / (ceiling - floor)).coerceIn(0.0, 1.0)
+}
+
+internal fun ramp(value: Int, floor: Int, ceiling: Int): Double =
+    ramp(value.toDouble(), floor.toDouble(), ceiling.toDouble())
+
+/**
+ * Weighted average that ignores missing components and renormalises over what is available, so a
+ * game whose play-by-play is incomplete is not silently penalised.
+ */
+internal class WeightedAverage {
+    private var weightSum = 0.0
+    private var valueSum = 0.0
+
+    fun add(weight: Double, value: Double?) {
+        if (value == null) return
+        weightSum += weight
+        valueSum += weight * value.coerceIn(0.0, 1.0)
+    }
+
+    fun add(weight: Double, condition: Boolean) = add(weight, if (condition) 1.0 else 0.0)
+
+    fun value(): Double = if (weightSum == 0.0) 0.0 else (valueSum / weightSum).coerceIn(0.0, 1.0)
+}

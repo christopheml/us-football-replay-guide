@@ -1,0 +1,78 @@
+package com.nflmustwatch.core.data.remote
+
+import com.nflmustwatch.core.data.remote.dto.ScoreboardDto
+import com.nflmustwatch.core.model.GameState
+import com.nflmustwatch.core.model.SeasonPhase
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.time.Instant
+
+class EspnScheduleMapperTest {
+
+    private val games = EspnScheduleMapper.toGames(
+        espnJson.decodeFromString(ScoreboardDto.serializer(), EspnFixtures.scoreboard),
+    )
+
+    @Test
+    fun `maps every event of the scoreboard`() {
+        assertEquals(2, games.size)
+        assertEquals(listOf("SF @ SEA", "KC @ NYG"), games.map { it.matchup })
+    }
+
+    @Test
+    fun `reads teams, venue and broadcast`() {
+        val game = games.first()
+        assertEquals("SEA", game.home.abbreviation)
+        assertEquals("San Francisco 49ers", game.away.displayName)
+        assertEquals("002244", game.home.primaryColor)
+        assertEquals("Lumen Field", game.venue)
+        assertEquals("FOX", game.broadcast)
+        assertEquals("2-1", game.home.record)
+        assertEquals(3, game.away.wins)
+        assertEquals(0, game.away.losses)
+    }
+
+    @Test
+    fun `accepts timestamps without seconds`() {
+        assertEquals(Instant.parse("2025-09-21T20:05:00Z"), games.first().kickoff)
+        assertEquals(Instant.parse("2025-09-22T00:20:00Z"), games[1].kickoff)
+    }
+
+    @Test
+    fun `identifies the week`() {
+        assertEquals(2025, games.first().week.year)
+        assertEquals(SeasonPhase.REGULAR, games.first().week.phase)
+        assertEquals(3, games.first().week.number)
+    }
+
+    @Test
+    fun `keeps the result of finished games and nothing for upcoming ones`() {
+        val finished = games.first()
+        assertEquals(GameState.FINAL, finished.status.state)
+        val result = assertNotNull(finished.result)
+        assertEquals(24, result.homeScore)
+        assertEquals(17, result.awayScore)
+        assertEquals("26", result.winnerTeamId)
+
+        val upcoming = games[1]
+        assertEquals(GameState.SCHEDULED, upcoming.status.state)
+        assertNull(upcoming.result)
+    }
+
+    @Test
+    fun `flags prime time kickoffs from eastern time`() {
+        // 20:05 UTC is 16:05 in New York: a late Sunday afternoon game, not prime time.
+        assertTrue(!games.first().isPrimetime)
+        // 00:20 UTC the next day is 20:20 in New York: Sunday Night Football.
+        assertTrue(games[1].isPrimetime)
+    }
+
+    @Test
+    fun `marks conference games`() {
+        assertTrue(games.first().isConferenceGame)
+        assertTrue(!games[1].isConferenceGame)
+    }
+}

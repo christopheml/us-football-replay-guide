@@ -1,0 +1,73 @@
+package com.nflmustwatch.core.domain
+
+import com.nflmustwatch.core.model.SeasonPhase
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.time.Instant
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+
+class SeasonCalendarTest {
+
+    private val newYork = TimeZone.of("America/New_York")
+
+    @Test
+    fun `september to december belong to the season of that year`() {
+        assertEquals(2025, SeasonCalendar.currentSeasonYear(instant("2025-09-10T12:00:00Z"), newYork))
+        assertEquals(2025, SeasonCalendar.currentSeasonYear(instant("2025-12-28T12:00:00Z"), newYork))
+    }
+
+    @Test
+    fun `january playoffs still belong to the previous season`() {
+        assertEquals(2025, SeasonCalendar.currentSeasonYear(instant("2026-01-18T12:00:00Z"), newYork))
+        assertEquals(2025, SeasonCalendar.currentSeasonYear(instant("2026-02-08T12:00:00Z"), newYork))
+    }
+
+    @Test
+    fun `the offseason shows the season that just ended`() {
+        assertEquals(2025, SeasonCalendar.currentSeasonYear(instant("2026-05-02T12:00:00Z"), newYork))
+        assertEquals(2026, SeasonCalendar.currentSeasonYear(instant("2026-07-02T12:00:00Z"), newYork))
+    }
+
+    @Test
+    fun `week 1 opens on the thursday after labor day`() {
+        // Labor Day 2025 is Monday 1 September, so the opener is Thursday 4 September.
+        assertEquals(LocalDate(2025, 9, 4), SeasonCalendar.week1Kickoff(2025))
+        // Labor Day 2026 is Monday 7 September, opener Thursday 10 September.
+        assertEquals(LocalDate(2026, 9, 10), SeasonCalendar.week1Kickoff(2026))
+    }
+
+    @Test
+    fun `estimates the week being played`() {
+        val opener = SeasonCalendar.estimateWeek(instant("2025-09-05T12:00:00Z"), newYork)
+        assertEquals(1, opener.number)
+        assertEquals(SeasonPhase.REGULAR, opener.phase)
+
+        val week3 = SeasonCalendar.estimateWeek(instant("2025-09-21T18:00:00Z"), newYork)
+        assertEquals(3, week3.number)
+
+        val preseason = SeasonCalendar.estimateWeek(instant("2025-08-20T18:00:00Z"), newYork)
+        assertEquals(1, preseason.number)
+    }
+
+    @Test
+    fun `january maps to the postseason rounds`() {
+        val wildCard = SeasonCalendar.estimateWeek(instant("2026-01-11T18:00:00Z"), newYork)
+        assertEquals(SeasonPhase.POSTSEASON, wildCard.phase)
+        assertEquals(1, wildCard.number)
+
+        val superBowl = SeasonCalendar.estimateWeek(instant("2026-02-08T18:00:00Z"), newYork)
+        assertEquals(SeasonPhase.POSTSEASON, superBowl.phase)
+        assertEquals(5, superBowl.number)
+    }
+
+    @Test
+    fun `a season lists eighteen regular weeks and four playoff rounds`() {
+        val weeks = SeasonCalendar.weeksOf(2025)
+        assertEquals(22, weeks.size)
+        assertEquals(18, weeks.count { it.phase == SeasonPhase.REGULAR })
+        assertEquals(4, weeks.count { it.phase == SeasonPhase.POSTSEASON })
+    }
+
+    private fun instant(iso: String) = Instant.parse(iso)
+}
