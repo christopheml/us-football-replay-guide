@@ -91,6 +91,18 @@ l'UI Compose y tourne telle quelle via `MainViewController()`. Il manque le proj
 stockage persistant des réglages et l'équivalent de WorkManager pour le digest : l'app livrée ici
 est l'app Android.
 
+## Intégration continue
+
+Deux workflows GitHub Actions :
+
+- `ci.yml` — les tests de la logique partagée, sur chaque push et chaque PR, sans SDK Android.
+- `build-apk.yml` — assemble l'APK de debug à chaque merge sur `main` (et à la demande via
+  *Run workflow*) et le publie en artefact du run, téléchargeable pendant 30 jours.
+
+Pour une version signée, ajouter le keystore et son mot de passe en secrets du dépôt, un bloc
+`signingConfigs` dans `composeApp/build.gradle.kts`, puis remplacer `assembleDebug` par
+`assembleRelease` dans le workflow.
+
 ## Notification matinale
 
 `DigestWorker` (WorkManager, une fois par jour à l'heure choisie) calcule les notes des matchs de la
