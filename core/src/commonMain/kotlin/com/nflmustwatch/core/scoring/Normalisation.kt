@@ -29,5 +29,10 @@ internal class WeightedAverage {
 
     fun add(weight: Double, condition: Boolean) = add(weight, if (condition) 1.0 else 0.0)
 
-    fun value(): Double = if (weightSum == 0.0) 0.0 else (valueSum / weightSum).coerceIn(0.0, 1.0)
+    /**
+     * Null when not a single component was available: the caller drops the criterion instead of
+     * scoring it zero, which would read as "nothing happened" rather than "we do not know".
+     */
+    fun valueOrNull(): Double? =
+        if (weightSum == 0.0) null else (valueSum / weightSum).coerceIn(0.0, 1.0)
 }

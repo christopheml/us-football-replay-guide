@@ -2,6 +2,7 @@ package com.nflmustwatch.core.scoring
 
 import com.nflmustwatch.core.model.GameInsights
 import com.nflmustwatch.core.model.HighlightKind
+import com.nflmustwatch.core.model.InterestCriterion
 import com.nflmustwatch.core.model.InterestTier
 import com.nflmustwatch.core.model.PerformanceCategory
 import com.nflmustwatch.core.model.StandoutPerformance
@@ -78,7 +79,10 @@ class InterestScoreCalculatorTest {
     fun `rates an overtime thriller as must watch`() {
         val score = calculator.score(thriller)
         assertEquals(InterestTier.MUST_WATCH, score.tier)
-        assertTrue(score.value >= 78, "expected a must-watch score, got ${score.value}")
+        assertTrue(
+            score.value >= InterestTier.MUST_WATCH_FROM,
+            "expected a must-watch score, got ${score.value}",
+        )
     }
 
     @Test
@@ -146,7 +150,9 @@ class InterestScoreCalculatorTest {
         val completeScore = calculator.score(complete).value
         val partialScore = calculator.score(partial).value
         assertTrue(
-            partialScore >= completeScore - 20,
+            // Criteria with no data are excluded from the total instead of scored zero, so what is
+            // known decides the score and a missing box score only costs precision.
+            partialScore >= completeScore - 10,
             "partial data dropped the score too far: $partialScore vs $completeScore",
         )
     }
@@ -158,13 +164,76 @@ class InterestScoreCalculatorTest {
         assertTrue(safe.none { it.playerName != null })
         assertTrue(safe.none { it.kind == HighlightKind.STAR_PERFORMANCE })
         assertTrue(safe.none { it.kind == HighlightKind.BLOWOUT })
-        assertTrue(safe.any { it.kind == HighlightKind.OVERTIME })
     }
 
     @Test
     fun `revealed highlights include the star performances`() {
         val all = calculator.score(thriller).highlights(spoilerFree = false)
         assertTrue(all.any { it.kind == HighlightKind.STAR_PERFORMANCE && it.playerName != null })
+    }
+
+    @Test
+    fun `suspense stands in for the signals that describe the ending`() {
+        val safe = calculator.score(thriller).highlights(spoilerFree = true)
+        val suspense = safe.single { it.kind == HighlightKind.SUSPENSE }
+        assertEquals(null, suspense.amount, "the suspense flag must not quantify the ending")
+        val revealing = setOf(
+            HighlightKind.OVERTIME,
+            HighlightKind.LEAD_CHANGES,
+            HighlightKind.CLOSE_FINISH,
+            HighlightKind.DECIDED_LATE,
+            HighlightKind.COMEBACK,
+            HighlightKind.NAIL_BITER_WIN_PROBABILITY,
+        )
+        assertTrue(safe.none { it.kind in revealing })
+        assertTrue(calculator.score(thriller).highlights(spoilerFree = false).any { it.kind in revealing })
+    }
+
+    @Test
+    fun `criteria without data are excluded instead of scored zero`() {
+        val blind = thriller.copy(
+            gameId = "blind",
+            bigPlays = null,
+            longTouchdowns = null,
+            returnTouchdowns = null,
+            sacks = null,
+            turnovers = null,
+        )
+        val score = calculator.score(blind)
+        assertEquals(
+            listOf(InterestCriterion.BIG_PLAYS, InterestCriterion.DEFENSE),
+            score.missingCriteria,
+        )
+        assertTrue(score.breakdown.none { it.criterion in score.missingCriteria })
+        assertTrue(score.hasPartialStats, "a partial score must be flagged for the UI")
+        assertTrue(
+            score.value >= calculator.score(thriller).value - 10,
+            "excluding unknown criteria must not sink the score: ${score.value} vs ${calculator.score(thriller).value}",
+        )
+    }
+
+    @Test
+    fun `a tie counts as suspense and is not penalised for its margin`() {
+        // Regular-season overtime can expire level once both teams have had the ball.
+        val tie = thriller.copy(gameId = "tie", finalMargin = 0)
+        assertTrue(calculator.score(tie).highlights(spoilerFree = true).any { it.kind == HighlightKind.SUSPENSE })
+        assertTrue(
+            calculator.score(tie).value >= calculator.score(thriller.copy(finalMargin = 10)).value,
+            "a level finish must not score below a ten-point one",
+        )
+    }
+
+    @Test
+    fun `a game that was never close carries no suspense flag`() {
+        val safe = calculator.score(dud).highlights(spoilerFree = true)
+        assertTrue(safe.none { it.kind == HighlightKind.SUSPENSE })
+    }
+
+    @Test
+    fun `overtime is flagged only once revealed`() {
+        val score = calculator.score(thriller)
+        assertTrue(score.highlights(spoilerFree = false).any { it.kind == HighlightKind.OVERTIME })
+        assertTrue(score.highlights(spoilerFree = true).none { it.kind == HighlightKind.OVERTIME })
     }
 
     @Test

@@ -7,12 +7,12 @@ import com.nflmustwatch.core.model.InterestCriterion
  * tuned (or, later, personalised per user) without touching the engine.
  */
 data class ScoreWeights(
-    val drama: Double = 32.0,
-    val scoring: Double = 18.0,
-    val bigPlays: Double = 18.0,
-    val defense: Double = 12.0,
-    val starPower: Double = 12.0,
-    val stakes: Double = 8.0,
+    val drama: Double = 22.0,
+    val scoring: Double = 20.0,
+    val bigPlays: Double = 20.0,
+    val defense: Double = 14.0,
+    val starPower: Double = 14.0,
+    val stakes: Double = 10.0,
 ) {
     val total: Double get() = drama + scoring + bigPlays + defense + starPower + stakes
 

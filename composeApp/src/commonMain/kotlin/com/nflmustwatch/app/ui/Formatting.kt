@@ -38,14 +38,20 @@ object Formatting {
         instant.toLocalDateTime(timeZone).date
 
     /** What to show in place of the score while the game is hidden. */
-    fun statusLabel(game: Game, timeZone: TimeZone = TimeZone.currentSystemDefault()): String =
+    fun statusLabel(
+        game: Game,
+        revealed: Boolean = false,
+        timeZone: TimeZone = TimeZone.currentSystemDefault(),
+    ): String =
         when (game.status.state) {
             GameState.SCHEDULED -> time(game.kickoff, timeZone)
             GameState.IN_PROGRESS -> buildString {
                 append(Strings.live)
                 game.status.displayClock?.let { append(" · Q${game.status.period} $it") }
             }
-            GameState.FINAL -> if (game.status.wentToOvertime) "${Strings.finished} (OT)" else Strings.finished
+            // "(OT)" says the game was tied after four quarters, so it waits for the reveal.
+            GameState.FINAL ->
+                if (revealed && game.status.wentToOvertime) "${Strings.finished} (OT)" else Strings.finished
             GameState.POSTPONED -> Strings.postponed
         }
 

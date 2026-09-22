@@ -41,7 +41,7 @@ object DigestNotifier {
         if (!manager.areNotificationsEnabled()) return
 
         val lines = digest.games.map { game ->
-            val rating = game.interest?.value
+            val rating = game.interest?.let { if (it.hasPartialStats) "${it.value}*" else "${it.value}" }
             if (rating != null) "${game.matchup} · $rating" else game.matchup
         }
 

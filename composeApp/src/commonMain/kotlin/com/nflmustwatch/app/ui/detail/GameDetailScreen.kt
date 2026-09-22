@@ -125,7 +125,8 @@ private fun Header(game: Game, revealed: Boolean) {
             TeamLine(game.away, game.result?.awayScore, revealed, showRecord)
             TeamLine(game.home, game.result?.homeScore, revealed, showRecord)
             Text(
-                text = Formatting.dayAndTime(game.kickoff) + " · " + Formatting.statusLabel(game),
+                text = Formatting.dayAndTime(game.kickoff) + " · " +
+                    Formatting.statusLabel(game, revealed = revealed),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -193,7 +194,12 @@ private fun RatingCard(
                     )
                 }
                 if (interest != null) {
-                    InterestGauge(value = interest.value, tier = interest.tier, size = 72.dp)
+                    InterestGauge(
+                        value = interest.value,
+                        tier = interest.tier,
+                        size = 72.dp,
+                        partialStats = interest.hasPartialStats,
+                    )
                 } else if (loading) {
                     CircularProgressIndicator(modifier = Modifier.size(28.dp), strokeWidth = 3.dp)
                 }
@@ -216,6 +222,14 @@ private fun RatingCard(
             interest?.breakdown?.takeIf { it.isNotEmpty() }?.let { breakdown ->
                 Text(Strings.breakdownTitle, style = MaterialTheme.typography.titleSmall)
                 breakdown.forEach { CriterionBar(it) }
+            }
+
+            if (interest?.hasPartialStats == true) {
+                Text(
+                    text = Strings.partialStats(interest.missingCriteria),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
 
             FilledTonalButton(onClick = onToggleReveal) {

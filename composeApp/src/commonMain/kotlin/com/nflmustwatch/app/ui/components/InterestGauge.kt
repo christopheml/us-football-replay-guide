@@ -30,6 +30,7 @@ fun InterestGauge(
     value: Int,
     tier: InterestTier,
     modifier: Modifier = Modifier,
+    partialStats: Boolean = false,
     size: Dp = 56.dp,
     strokeWidth: Dp = 5.dp,
 ) {
@@ -66,7 +67,8 @@ fun InterestGauge(
             )
         }
         Text(
-            text = value.toString(),
+            // The asterisk marks a score judged on incomplete stats; the detail screen explains it.
+            text = if (partialStats) "$value*" else value.toString(),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onSurface,

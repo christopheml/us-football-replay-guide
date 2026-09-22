@@ -20,7 +20,7 @@ class InterestScoreCalculator(
 ) {
 
     fun score(insights: GameInsights): InterestScore {
-        val breakdown = listOf(
+        val breakdown = listOfNotNull(
             criterion(InterestCriterion.DRAMA, drama(insights)),
             criterion(InterestCriterion.SCORING, scoring(insights)),
             criterion(InterestCriterion.BIG_PLAYS, bigPlays(insights)),
@@ -28,23 +28,31 @@ class InterestScoreCalculator(
             criterion(InterestCriterion.STAR_POWER, starPower(insights)),
             criterion(InterestCriterion.STAKES, stakes(insights)),
         )
+        // A criterion ESPN gave us nothing for is left out of the total instead of scored zero,
+        // so a game whose play-by-play was never published is not ranked below a genuinely dull
+        // one. The score is then a percentage of the weight that could actually be judged.
+        val available = breakdown.sumOf { it.max }
         val raw = breakdown.sumOf { it.earned }
-        val value = (raw / weights.total * 100.0).roundToInt().coerceIn(0, 100)
+        val value =
+            if (available <= 0.0) 0 else (raw / available * 100.0).roundToInt().coerceIn(0, 100)
+        val judged = breakdown.mapTo(mutableSetOf()) { it.criterion }
         return InterestScore(
             value = value,
             tier = InterestTier.of(value),
             breakdown = breakdown,
             highlights = highlights(insights),
+            missingCriteria = InterestCriterion.entries.filterNot { it in judged },
         )
     }
 
-    private fun criterion(criterion: InterestCriterion, ratio: Double): CriterionScore {
+    private fun criterion(criterion: InterestCriterion, ratio: Double?): CriterionScore? {
+        if (ratio == null) return null
         val max = weights[criterion]
         return CriterionScore(criterion, earned = ratio.coerceIn(0.0, 1.0) * max, max = max)
     }
 
     /** Closeness, momentum swings and how late the game stayed undecided. */
-    private fun drama(insights: GameInsights): Double = WeightedAverage().apply {
+    private fun drama(insights: GameInsights): Double? = WeightedAverage().apply {
         add(0.30, insights.excitementIndex?.let { ramp(it, 1.2, 6.0) })
         add(0.24, 1.0 - ramp(insights.finalMargin, 1, 21))
         add(0.16, ramp(insights.leadChanges, 1, 7))
@@ -53,43 +61,54 @@ class InterestScoreCalculator(
         add(0.06, insights.wentToOvertime)
         add(0.04, insights.decidedLate)
         add(0.10, insights.biggestSwing?.let { ramp(it, 0.15, 0.55) })
-    }.value()
+    }.valueOrNull()
 
     /** Points and touchdowns: a 45-10 game is loud but not close, so this is only part of it. */
-    private fun scoring(insights: GameInsights): Double = WeightedAverage().apply {
+    private fun scoring(insights: GameInsights): Double? = WeightedAverage().apply {
         add(0.55, ramp(insights.totalPoints, 28, 68))
         add(0.45, insights.touchdowns?.let { ramp(it, 3, 9) })
-    }.value()
+    }.valueOrNull()
 
-    private fun bigPlays(insights: GameInsights): Double = WeightedAverage().apply {
+    private fun bigPlays(insights: GameInsights): Double? = WeightedAverage().apply {
         add(0.40, insights.bigPlays?.let { ramp(it, 2, 10) })
         add(0.35, insights.longTouchdowns?.let { ramp(it, 0, 4) })
         add(0.25, insights.returnTouchdowns?.let { ramp(it, 0, 2) })
-    }.value()
+    }.valueOrNull()
 
-    private fun defense(insights: GameInsights): Double = WeightedAverage().apply {
+    private fun defense(insights: GameInsights): Double? = WeightedAverage().apply {
         add(0.50, insights.sacks?.let { ramp(it, 2, 9) })
         add(0.50, insights.turnovers?.let { ramp(it, 1, 5) })
-    }.value()
+    }.valueOrNull()
 
-    private fun starPower(insights: GameInsights): Double = WeightedAverage().apply {
+    private fun starPower(insights: GameInsights): Double? = WeightedAverage().apply {
         add(0.45, insights.bestPasserRating?.let { ramp(it, 95.0, 145.0) })
         add(0.35, ramp(insights.standoutPerformances.size, 0, 4))
         add(0.20, insights.standoutPerformances.maxOfOrNull { it.rating })
-    }.value()
+    }.valueOrNull()
 
     /** What the game was worth beyond the entertainment: round, slot, quality of the teams. */
-    private fun stakes(insights: GameInsights): Double = WeightedAverage().apply {
+    private fun stakes(insights: GameInsights): Double? = WeightedAverage().apply {
         add(0.45, if (insights.isPostseason) 1.0 else if (insights.isConferenceGame) 0.35 else 0.0)
         add(0.30, insights.isPrimetime)
         add(0.25, insights.bothTeamsWinning)
-    }.value()
+    }.valueOrNull()
+
+    /**
+     * True when the game was still in the balance late. The individual signals behind this each
+     * describe the ending, so only this unnumbered summary is shown before the reveal.
+     */
+    private fun GameInsights.hasSuspense(): Boolean =
+        wentToOvertime ||
+            finalMargin in 1..4 ||
+            decidedLate ||
+            (biggestSwing ?: 0.0) >= 0.35
 
     /**
      * The reasons shown to the user. Spoiler-safe entries come first so a truncated list stays
      * usable in spoiler-free mode.
      */
     private fun highlights(insights: GameInsights): List<Highlight> = buildList {
+        if (insights.hasSuspense()) add(Highlight(HighlightKind.SUSPENSE))
         if (insights.wentToOvertime) add(Highlight(HighlightKind.OVERTIME))
         if (insights.leadChanges >= 3) {
             add(Highlight(HighlightKind.LEAD_CHANGES, amount = insights.leadChanges))

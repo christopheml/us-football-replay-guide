@@ -101,9 +101,16 @@ object Strings {
      * Wording for one reason behind a rating. Quantities that would give away the outcome (the
      * final margin, for instance) are deliberately described rather than numbered.
      */
+    /** Explains the asterisk: which families of stats ESPN never published for this game. */
+    fun partialStats(missing: List<InterestCriterion>): String {
+        val names = missing.joinToString(", ") { criterion(it).lowercase() }
+        return "* Note calculée sans les statistiques $names, absentes chez ESPN."
+    }
+
     fun highlight(highlight: Highlight): String {
         val amount = highlight.amount ?: 0
         return when (highlight.kind) {
+            HighlightKind.SUSPENSE -> "Suspense jusqu'au bout"
             HighlightKind.OVERTIME -> "Prolongation"
             HighlightKind.LEAD_CHANGES -> "$amount changements de leader"
             HighlightKind.CLOSE_FINISH -> "Fin serrée"

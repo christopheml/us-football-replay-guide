@@ -16,10 +16,19 @@ enum class InterestTier {
     ;
 
     companion object {
+        /**
+         * Band floors, read off the observed spread rather than off the 0-100 range: no single
+         * game maxes out every criterion at once, so in practice even a classic lands in the
+         * fifties. Measured over the 2026 opening weeks and the 2025 playoffs.
+         */
+        const val MUST_WATCH_FROM = 47
+        const val RECOMMENDED_FROM = 38
+        const val DECENT_FROM = 27
+
         fun of(value: Int): InterestTier = when {
-            value >= 78 -> MUST_WATCH
-            value >= 60 -> RECOMMENDED
-            value >= 40 -> DECENT
+            value >= MUST_WATCH_FROM -> MUST_WATCH
+            value >= RECOMMENDED_FROM -> RECOMMENDED
+            value >= DECENT_FROM -> DECENT
             else -> SKIPPABLE
         }
     }
@@ -32,19 +41,26 @@ enum class InterestTier {
  */
 @Serializable
 enum class HighlightKind(val spoilerSafe: Boolean) {
-    OVERTIME(true),
-    LEAD_CHANGES(true),
-    CLOSE_FINISH(true),
-    DECIDED_LATE(true),
-    COMEBACK(true),
+    /**
+     * Stands in for every "it stayed tight" signal below. It carries no amount on purpose: saying
+     * the game had suspense is the most that can be said without describing how it ended.
+     */
+    SUSPENSE(true),
     SHOOTOUT(true),
     BIG_PLAYS(true),
     RETURN_TOUCHDOWN(true),
     TURNOVER_FEST(true),
     SACK_FEST(true),
-    NAIL_BITER_WIN_PROBABILITY(true),
     PLAYOFF_GAME(true),
     PRIMETIME(true),
+
+    // Everything below describes how the game ended, so it is held back until the reveal.
+    OVERTIME(false),
+    LEAD_CHANGES(false),
+    CLOSE_FINISH(false),
+    DECIDED_LATE(false),
+    COMEBACK(false),
+    NAIL_BITER_WIN_PROBABILITY(false),
     /** Names a player and his line, which hints at the outcome. */
     STAR_PERFORMANCE(false),
     BLOWOUT(false),
@@ -86,7 +102,12 @@ data class InterestScore(
     val tier: InterestTier,
     val breakdown: List<CriterionScore> = emptyList(),
     val highlights: List<Highlight> = emptyList(),
+    /** Criteria ESPN published no data for; they were excluded from the score rather than zeroed. */
+    val missingCriteria: List<InterestCriterion> = emptyList(),
 ) {
+    /** The score was judged on part of the criteria only, so it deserves a caveat next to it. */
+    val hasPartialStats: Boolean get() = missingCriteria.isNotEmpty()
+
     fun highlights(spoilerFree: Boolean): List<Highlight> =
         if (spoilerFree) highlights.filter { it.spoilerSafe } else highlights
 }
