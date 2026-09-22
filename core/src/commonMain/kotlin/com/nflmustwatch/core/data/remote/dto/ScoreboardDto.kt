@@ -50,7 +50,8 @@ internal data class VenueDto(
 
 @Serializable
 internal data class BroadcastDto(
-    val market: String? = null,
+    // `/scoreboard` sends a plain string, `/summary` an object: the flexible reader takes both.
+    @Serializable(with = FlexibleStringSerializer::class) val market: String? = null,
     val names: List<String> = emptyList(),
 )
 

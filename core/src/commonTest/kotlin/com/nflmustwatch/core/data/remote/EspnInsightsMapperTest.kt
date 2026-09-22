@@ -19,6 +19,14 @@ class EspnInsightsMapperTest {
     )
 
     @Test
+    fun `a summary whose broadcast market is an object still parses`() {
+        // `/scoreboard` sends `market` as a string, `/summary` as an object. Before the flexible
+        // reader this threw, and since ratings swallow their errors every game silently went unrated.
+        val dto = espnJson.decodeFromString(SummaryDto.serializer(), EspnFixtures.summary)
+        assertNotNull(dto.header?.competitions?.firstOrNull()?.broadcasts?.firstOrNull()?.market)
+    }
+
+    @Test
     fun `reads the final line from the header`() {
         assertEquals(41, insights.totalPoints)
         assertEquals(7, insights.finalMargin)

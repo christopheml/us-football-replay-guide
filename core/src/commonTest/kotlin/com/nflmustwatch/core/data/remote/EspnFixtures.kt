@@ -143,6 +143,7 @@ internal object EspnFixtures {
           {
             "date": "2025-09-21T20:05Z",
             "conferenceCompetition": true,
+            "broadcasts": [ { "market": { "id": "1", "type": "National" }, "names": ["NBC"] } ],
             "status": { "period": 4, "type": { "name": "STATUS_FINAL", "state": "post", "completed": true } },
             "competitors": [
               { "id": "26", "homeAway": "home", "winner": true, "score": "24",
