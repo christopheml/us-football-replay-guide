@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">NFL Must Watch</string>
     <string name="digest_channel_name">Matchs à ne pas manquer</string>
     <string name="digest_channel_description">Résumé matinal des matchs de la veille qui valent le détour, sans spoiler.</string>
 </resources>

@@ -64,7 +64,7 @@ class MustWatchDigestTest {
     )
 
     @Test
-    fun `keeps only the games above the threshold, best first`() = runTest {
+    fun `keeps only the games above the threshold best first`() = runTest {
         val digest = MustWatchDigest(
             repository = FakeRepository(games),
             preferences = InMemoryAppPreferences(UserSettings(digestThreshold = 60)),

@@ -23,7 +23,7 @@ class EspnScheduleMapperTest {
     }
 
     @Test
-    fun `reads teams, venue and broadcast`() {
+    fun `reads teams venue and broadcast`() {
         val game = games.first()
         assertEquals("SEA", game.home.abbreviation)
         assertEquals("San Francisco 49ers", game.away.displayName)

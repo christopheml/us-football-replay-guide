@@ -2,19 +2,34 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
-    alias(libs.plugins.androidApplication)
+    alias(libs.plugins.kotlinSerialization)
+    alias(libs.plugins.androidKotlinMultiplatformLibrary)
     alias(libs.plugins.composeMultiplatform)
     alias(libs.plugins.composeCompiler)
 }
 
 kotlin {
-    androidTarget {
+    // Replaces `androidTarget()` + the `android {}` block: since AGP 9 the application/library
+    // plugins cannot be combined with the Kotlin Multiplatform plugin, so the shared code lives
+    // here and `:androidApp` is the thin application shell that packages it.
+    androidLibrary {
+        namespace = "com.nflmustwatch.app"
+        compileSdk = libs.versions.androidCompileSdk.get().toInt()
+        minSdk = libs.versions.androidMinSdk.get().toInt()
+
+        // The digest notification reads its channel name and icon from resources.
+        androidResources {
+            enable = true
+        }
+
         compilerOptions {
             jvmTarget.set(JvmTarget.JVM_17)
         }
     }
 
-    listOf(iosX64(), iosArm64(), iosSimulatorArm64()).forEach { target ->
+    // No `iosX64()`: Compose Multiplatform stopped publishing Intel-simulator artifacts, so the
+    // targets are the device and the Apple-silicon simulator. `:core` still builds all three.
+    listOf(iosArm64(), iosSimulatorArm64()).forEach { target ->
         target.binaries.framework {
             baseName = "NflMustWatch"
             isStatic = true
@@ -43,37 +58,6 @@ kotlin {
             implementation(libs.androidx.work.runtime)
             implementation(libs.androidx.datastore.preferences)
             implementation(libs.kotlinx.coroutines.android)
-        }
-    }
-}
-
-android {
-    namespace = "com.nflmustwatch.app"
-    compileSdk = libs.versions.androidCompileSdk.get().toInt()
-
-    defaultConfig {
-        applicationId = "com.nflmustwatch.app"
-        minSdk = libs.versions.androidMinSdk.get().toInt()
-        targetSdk = libs.versions.androidTargetSdk.get().toInt()
-        versionCode = 1
-        versionName = "1.0"
-    }
-
-    sourceSets["main"].manifest.srcFile("src/androidMain/AndroidManifest.xml")
-    sourceSets["main"].res.srcDirs("src/androidMain/res")
-
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
-    }
-
-    buildFeatures {
-        compose = true
-    }
-
-    buildTypes {
-        getByName("release") {
-            isMinifyEnabled = false
         }
     }
 }

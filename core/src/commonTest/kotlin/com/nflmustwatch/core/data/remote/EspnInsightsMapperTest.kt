@@ -43,7 +43,7 @@ class EspnInsightsMapperTest {
     }
 
     @Test
-    fun `counts touchdowns, return touchdowns and long touchdowns`() {
+    fun `counts touchdowns return touchdowns and long touchdowns`() {
         assertEquals(5, insights.touchdowns)
         assertEquals(1, insights.returnTouchdowns)
         assertEquals(1, insights.longTouchdowns)

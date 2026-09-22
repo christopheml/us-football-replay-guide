@@ -23,5 +23,6 @@ include(":core")
 val skipAndroidApp = (providers.gradleProperty("skipAndroidApp").orNull ?: "false").toBoolean()
 if (!skipAndroidApp) {
     include(":composeApp")
+    include(":androidApp")
 }
 
