@@ -12,8 +12,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import com.nflmustwatch.app.ui.Strings
 import com.nflmustwatch.core.model.Highlight
+import com.nflmustwatch.core.text.Labels
 
 /** The reasons behind a rating, as tonal chips. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -38,7 +38,7 @@ fun HighlightChips(
                 contentColor = contentColor ?: MaterialTheme.colorScheme.onSurfaceVariant,
             ) {
                 Text(
-                    text = Strings.highlight(highlight),
+                    text = Labels.highlight(highlight),
                     style = MaterialTheme.typography.labelMedium,
                     modifier = Modifier.padding(PaddingValues(horizontal = 10.dp, vertical = 6.dp)),
                 )

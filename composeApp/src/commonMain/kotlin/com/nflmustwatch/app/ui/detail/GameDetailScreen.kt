@@ -45,6 +45,7 @@ import com.nflmustwatch.core.model.CriterionScore
 import com.nflmustwatch.core.model.Game
 import com.nflmustwatch.core.model.GameInsights
 import com.nflmustwatch.core.model.Team
+import com.nflmustwatch.core.text.Labels
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -187,7 +188,7 @@ private fun RatingCard(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(Strings.rating, style = MaterialTheme.typography.labelLarge)
                     Text(
-                        text = interest?.let { Strings.tier(it.tier) }
+                        text = interest?.let { Labels.tier(it.tier) }
                             ?: if (loading) Strings.ratingPending else Strings.notRatedYet,
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold,
