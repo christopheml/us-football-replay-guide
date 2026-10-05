@@ -116,5 +116,5 @@ où l'utilisateur active l'option.
 
 ## Versions
 
-Les versions des dépendances sont centralisées dans `gradle/libs.versions.toml` : Kotlin 2.3.21,
-Compose Multiplatform 1.12.0, Ktor 3.6.0, AGP 9.4.0.
+Les versions des dépendances sont centralisées dans `gradle/libs.versions.toml` : Kotlin 2.4.20,
+Compose Multiplatform 1.12.0, Ktor 3.5.2, AGP 9.4.0.
