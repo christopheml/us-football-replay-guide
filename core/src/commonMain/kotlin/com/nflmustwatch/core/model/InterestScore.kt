@@ -21,7 +21,7 @@ enum class InterestTier {
          * game maxes out every criterion at once, so in practice even a classic lands in the
          * sixties. Measured over weeks 1-3 of the 2026 regular season.
          */
-        const val MUST_WATCH_FROM = 55
+        const val MUST_WATCH_FROM = 50
         const val RECOMMENDED_FROM = 42
         const val DECENT_FROM = 32
 
