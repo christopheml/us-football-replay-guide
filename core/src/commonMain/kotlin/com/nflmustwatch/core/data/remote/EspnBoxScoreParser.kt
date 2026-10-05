@@ -27,6 +27,7 @@ internal object EspnBoxScoreParser {
         }
         .maxOrNull()
 
+    /** At most one line per player, his best. */
     fun standoutPerformances(summary: SummaryDto): List<StandoutPerformance> =
         summary.boxscore?.players.orEmpty().flatMap { block ->
             val abbreviation = block.team?.abbreviation ?: block.team?.shortDisplayName ?: ""
@@ -34,6 +35,8 @@ internal object EspnBoxScoreParser {
                 group.athletes.mapNotNull { athlete -> athlete.toPerformance(group, abbreviation) }
             }
         }.sortedByDescending { it.rating }
+            // A pick-six shows in both the interception and the defensive tables.
+            .distinctBy { it.playerName to it.teamAbbreviation }
 
     private fun AthleteStatsDto.toPerformance(
         group: PlayerStatGroupDto,

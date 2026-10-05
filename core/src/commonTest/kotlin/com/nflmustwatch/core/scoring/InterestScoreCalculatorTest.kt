@@ -176,41 +176,6 @@ class InterestScoreCalculatorTest {
     }
 
     @Test
-    fun `a player standing out in two stat groups is named once`() {
-        val twoWay = thriller.copy(
-            standoutPerformances = listOf(
-                StandoutPerformance(
-                    "C. Safety",
-                    "NYG",
-                    PerformanceCategory.DEFENSE,
-                    "1 INT · 1 TD",
-                    0.7,
-                ),
-                StandoutPerformance(
-                    "C. Safety",
-                    "NYG",
-                    PerformanceCategory.DEFENSE,
-                    "4 TCK · 1 TD",
-                    0.6,
-                ),
-                StandoutPerformance(
-                    "B. Receiver",
-                    "BUF",
-                    PerformanceCategory.RECEIVING,
-                    "142 YDS · 2 TD",
-                    0.5,
-                ),
-            ),
-        )
-        val stars = calculator.score(twoWay).highlights.filter {
-            it.kind ==
-                HighlightKind.STAR_PERFORMANCE
-        }
-        assertEquals(listOf("C. Safety", "B. Receiver"), stars.map { it.playerName })
-        assertEquals("1 INT · 1 TD", stars.first().statLine)
-    }
-
-    @Test
     fun `criteria without data are excluded instead of scored zero`() {
         val blind = thriller.copy(
             gameId = "blind",

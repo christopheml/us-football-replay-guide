@@ -275,6 +275,22 @@ internal object EspnFixtures {
                   { "athlete": { "id": "5", "displayName": "Jauan Jennings" },
                     "stats": ["3", "28", "9.3", "0", "14"] }
                 ]
+              },
+              {
+                "name": "defensive",
+                "labels": ["TOT", "SOLO", "SACKS", "TFL", "PD", "QB HTS", "TD"],
+                "athletes": [
+                  { "athlete": { "id": "6", "displayName": "Fred Warner" },
+                    "stats": ["9", "6", "0", "1", "2", "0", "1"] }
+                ]
+              },
+              {
+                "name": "interceptions",
+                "labels": ["INT", "YDS", "TD"],
+                "athletes": [
+                  { "athlete": { "id": "6", "displayName": "Fred Warner" },
+                    "stats": ["1", "28", "1"] }
+                ]
               }
             ]
           }

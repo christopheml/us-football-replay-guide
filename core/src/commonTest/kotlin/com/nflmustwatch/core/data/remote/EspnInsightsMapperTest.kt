@@ -79,7 +79,7 @@ class EspnInsightsMapperTest {
     @Test
     fun `picks out standout individual performances`() {
         val names = insights.standoutPerformances.map { it.playerName }
-        assertEquals(3, insights.standoutPerformances.size, "got $names")
+        assertEquals(4, insights.standoutPerformances.size, "got $names")
         assertTrue("Sam Darnold" in names)
         assertTrue("Kenneth Walker III" in names)
         assertTrue("George Kittle" in names)
@@ -89,6 +89,12 @@ class EspnInsightsMapperTest {
         assertEquals(PerformanceCategory.PASSING, passer.category)
         assertEquals("318 YDS · 3 TD · 128.6 RTG", passer.statLine)
         assertEquals(128.6, insights.bestPasserRating)
+    }
+
+    @Test
+    fun `a pick-six counted in two stat tables is one performance`() {
+        val warner = insights.standoutPerformances.single { it.playerName == "Fred Warner" }
+        assertEquals("1 INT · 1 TD", warner.statLine)
     }
 
     @Test
