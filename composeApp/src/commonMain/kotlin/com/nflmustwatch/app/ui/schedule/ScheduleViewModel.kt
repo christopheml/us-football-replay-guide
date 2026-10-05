@@ -37,7 +37,9 @@ class ScheduleViewModel(
 
     init {
         viewModelScope.launch {
-            preferences.settings.collect { settings -> _state.update { it.copy(settings = settings) } }
+            preferences.settings.collect { settings ->
+                _state.update { it.copy(settings = settings) }
+            }
         }
         viewModelScope.launch {
             val current = repository.currentWeek()
@@ -50,7 +52,9 @@ class ScheduleViewModel(
 
     fun selectWeek(week: SeasonWeek) {
         if (week == _state.value.selectedWeek) return
-        _state.update { it.copy(selectedWeek = week, games = emptyList(), loading = true, failed = false) }
+        _state.update {
+            it.copy(selectedWeek = week, games = emptyList(), loading = true, failed = false)
+        }
         viewModelScope.launch { load(week, refresh = false) }
     }
 
@@ -62,7 +66,14 @@ class ScheduleViewModel(
     fun toggleReveal(game: Game) {
         viewModelScope.launch {
             val settings = preferences.current()
-            if (settings.isRevealed(game.id)) preferences.hideAgain(game.id) else preferences.reveal(game.id)
+            if (settings.isRevealed(
+                    game.id,
+                )
+            ) {
+                preferences.hideAgain(game.id)
+            } else {
+                preferences.reveal(game.id)
+            }
         }
     }
 

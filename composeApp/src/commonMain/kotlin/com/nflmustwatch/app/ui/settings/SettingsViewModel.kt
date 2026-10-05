@@ -10,9 +10,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
-class SettingsViewModel(
-    private val preferences: AppPreferences,
-) : ViewModel() {
+class SettingsViewModel(private val preferences: AppPreferences) : ViewModel() {
 
     private val _state = MutableStateFlow(UserSettings())
     val state: StateFlow<UserSettings> = _state.asStateFlow()

@@ -60,7 +60,9 @@ fun ScheduleScreen(
         // The list owns the remaining height; the week selector stays pinned above it.
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             when {
-                state.loading && state.games.isEmpty() -> CenteredBox { CircularProgressIndicator() }
+                state.loading && state.games.isEmpty() -> CenteredBox {
+                    CircularProgressIndicator()
+                }
 
                 state.failed && state.games.isEmpty() -> CenteredBox {
                     Column(

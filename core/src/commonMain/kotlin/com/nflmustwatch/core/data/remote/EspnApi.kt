@@ -25,13 +25,12 @@ internal class EspnApi(
 ) {
 
     /** Schedule and live status for one week. */
-    suspend fun scoreboard(week: SeasonWeek): ScoreboardDto =
-        client.get("$baseUrl/scoreboard") {
-            parameter("dates", week.year)
-            parameter("seasontype", week.phase.espnSeasonType)
-            parameter("week", week.number)
-            parameter("limit", 100)
-        }.body()
+    suspend fun scoreboard(week: SeasonWeek): ScoreboardDto = client.get("$baseUrl/scoreboard") {
+        parameter("dates", week.year)
+        parameter("seasontype", week.phase.espnSeasonType)
+        parameter("week", week.number)
+        parameter("limit", 100)
+    }.body()
 
     /** Scoreboard for whatever ESPN considers the current week; used to locate "today". */
     suspend fun currentScoreboard(): ScoreboardDto = client.get("$baseUrl/scoreboard").body()
@@ -44,10 +43,9 @@ internal class EspnApi(
         }.body()
 
     /** Box score, scoring plays, drives and win probability for a single game. */
-    suspend fun summary(eventId: String): SummaryDto =
-        client.get("$baseUrl/summary") {
-            parameter("event", eventId)
-        }.body()
+    suspend fun summary(eventId: String): SummaryDto = client.get("$baseUrl/summary") {
+        parameter("event", eventId)
+    }.body()
 
     companion object {
         const val DEFAULT_BASE_URL = "https://site.api.espn.com/apis/site/v2/sports/football/nfl"

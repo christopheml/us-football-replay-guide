@@ -1,11 +1,11 @@
 package com.nflmustwatch.core.domain
 
 import com.nflmustwatch.core.model.SeasonPhase
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.time.Instant
-import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
 
 class SeasonCalendarTest {
 
@@ -13,20 +13,38 @@ class SeasonCalendarTest {
 
     @Test
     fun `september to december belong to the season of that year`() {
-        assertEquals(2025, SeasonCalendar.currentSeasonYear(instant("2025-09-10T12:00:00Z"), newYork))
-        assertEquals(2025, SeasonCalendar.currentSeasonYear(instant("2025-12-28T12:00:00Z"), newYork))
+        assertEquals(
+            2025,
+            SeasonCalendar.currentSeasonYear(instant("2025-09-10T12:00:00Z"), newYork),
+        )
+        assertEquals(
+            2025,
+            SeasonCalendar.currentSeasonYear(instant("2025-12-28T12:00:00Z"), newYork),
+        )
     }
 
     @Test
     fun `january playoffs still belong to the previous season`() {
-        assertEquals(2025, SeasonCalendar.currentSeasonYear(instant("2026-01-18T12:00:00Z"), newYork))
-        assertEquals(2025, SeasonCalendar.currentSeasonYear(instant("2026-02-08T12:00:00Z"), newYork))
+        assertEquals(
+            2025,
+            SeasonCalendar.currentSeasonYear(instant("2026-01-18T12:00:00Z"), newYork),
+        )
+        assertEquals(
+            2025,
+            SeasonCalendar.currentSeasonYear(instant("2026-02-08T12:00:00Z"), newYork),
+        )
     }
 
     @Test
     fun `the offseason shows the season that just ended`() {
-        assertEquals(2025, SeasonCalendar.currentSeasonYear(instant("2026-05-02T12:00:00Z"), newYork))
-        assertEquals(2026, SeasonCalendar.currentSeasonYear(instant("2026-07-02T12:00:00Z"), newYork))
+        assertEquals(
+            2025,
+            SeasonCalendar.currentSeasonYear(instant("2026-05-02T12:00:00Z"), newYork),
+        )
+        assertEquals(
+            2026,
+            SeasonCalendar.currentSeasonYear(instant("2026-07-02T12:00:00Z"), newYork),
+        )
     }
 
     @Test

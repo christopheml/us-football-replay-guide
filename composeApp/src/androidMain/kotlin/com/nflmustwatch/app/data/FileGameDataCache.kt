@@ -7,14 +7,14 @@ import com.nflmustwatch.core.model.Game
 import com.nflmustwatch.core.model.GameInsights
 import com.nflmustwatch.core.model.InterestScore
 import com.nflmustwatch.core.model.SeasonWeek
-import java.io.File
-import kotlin.time.Instant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import java.io.File
+import kotlin.time.Instant
 
 /**
  * Disk cache, so a rating computed once survives restarts — and so the morning digest can run
@@ -22,7 +22,10 @@ import kotlinx.serialization.json.Json
  */
 class FileGameDataCache(private val file: File) : GameDataCache {
 
-    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+    private val json = Json {
+        ignoreUnknownKeys = true
+        encodeDefaults = true
+    }
     private val mutex = Mutex()
     private var snapshot: Snapshot? = null
 
@@ -40,7 +43,12 @@ class FileGameDataCache(private val file: File) : GameDataCache {
             val current = load()
             save(
                 current.copy(
-                    schedules = current.schedules + (week.key() to CachedSchedule(games, fetchedAt)),
+                    schedules = current.schedules + (
+                        week.key() to CachedSchedule(
+                            games,
+                            fetchedAt,
+                        )
+                        ),
                 ),
             )
         }
@@ -52,7 +60,9 @@ class FileGameDataCache(private val file: File) : GameDataCache {
     override suspend fun putRating(gameId: String, score: InterestScore, insights: GameInsights) {
         mutex.withLock {
             val current = load()
-            save(current.copy(ratings = current.ratings + (gameId to CachedRating(score, insights))))
+            save(
+                current.copy(ratings = current.ratings + (gameId to CachedRating(score, insights))),
+            )
         }
     }
 
@@ -69,8 +79,11 @@ class FileGameDataCache(private val file: File) : GameDataCache {
         snapshot?.let { return it }
         val loaded = withContext(Dispatchers.IO) {
             runCatching {
-                if (file.exists()) json.decodeFromString(Snapshot.serializer(), file.readText())
-                else Snapshot()
+                if (file.exists()) {
+                    json.decodeFromString(Snapshot.serializer(), file.readText())
+                } else {
+                    Snapshot()
+                }
             }.getOrElse { Snapshot() }
         }
         snapshot = loaded

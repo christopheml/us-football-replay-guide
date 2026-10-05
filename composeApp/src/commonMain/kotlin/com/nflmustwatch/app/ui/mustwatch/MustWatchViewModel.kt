@@ -8,13 +8,13 @@ import com.nflmustwatch.core.data.settings.UserSettings
 import com.nflmustwatch.core.model.Game
 import com.nflmustwatch.core.model.SeasonPhase
 import com.nflmustwatch.core.model.SeasonWeek
-import kotlin.time.Clock
-import kotlin.time.Duration.Companion.days
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.days
 
 /**
  * The shortlist: everything played over the past week, best first. This is the screen the morning
@@ -38,7 +38,9 @@ class MustWatchViewModel(
 
     init {
         viewModelScope.launch {
-            preferences.settings.collect { settings -> _state.update { it.copy(settings = settings) } }
+            preferences.settings.collect { settings ->
+                _state.update { it.copy(settings = settings) }
+            }
         }
         load(refresh = false)
     }

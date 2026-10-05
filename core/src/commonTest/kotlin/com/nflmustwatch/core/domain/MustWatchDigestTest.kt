@@ -13,15 +13,15 @@ import com.nflmustwatch.core.model.InterestTier
 import com.nflmustwatch.core.model.SeasonPhase
 import com.nflmustwatch.core.model.SeasonWeek
 import com.nflmustwatch.core.model.Team
+import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.time.Instant
-import kotlinx.coroutines.test.runTest
-import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
 
 class MustWatchDigestTest {
 
@@ -49,8 +49,20 @@ class MustWatchDigestTest {
         id = id,
         week = week,
         kickoff = Instant.parse("2025-09-21T17:00:00Z"),
-        home = Team(id = "h$id", abbreviation = home, displayName = home, shortName = home, record = "3-0"),
-        away = Team(id = "a$id", abbreviation = away, displayName = away, shortName = away, record = "1-2"),
+        home = Team(
+            id = "h$id",
+            abbreviation = home,
+            displayName = home,
+            shortName = home,
+            record = "3-0",
+        ),
+        away = Team(
+            id = "a$id",
+            abbreviation = away,
+            displayName = away,
+            shortName = away,
+            record = "1-2",
+        ),
         status = GameStatus(state = GameState.FINAL, period = 4),
         result = GameResult(homeScore = 31, awayScore = 28, winnerTeamId = "h$id"),
         interest = score?.let { InterestScore(value = it, tier = InterestTier.of(it)) },

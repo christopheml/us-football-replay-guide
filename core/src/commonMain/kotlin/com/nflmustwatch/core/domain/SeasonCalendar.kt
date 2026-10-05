@@ -2,7 +2,6 @@ package com.nflmustwatch.core.domain
 
 import com.nflmustwatch.core.model.SeasonPhase
 import com.nflmustwatch.core.model.SeasonWeek
-import kotlin.time.Instant
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
@@ -11,6 +10,7 @@ import kotlinx.datetime.daysUntil
 import kotlinx.datetime.number
 import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Instant
 
 /**
  * Locates "now" in the NFL calendar without a network call. The repository prefers ESPN's own
@@ -43,7 +43,8 @@ object SeasonCalendar {
      */
     fun week1Kickoff(year: Int): LocalDate {
         val september1 = LocalDate(year, 9, 1)
-        val daysToMonday = (DayOfWeek.MONDAY.isoDayNumber - september1.dayOfWeek.isoDayNumber + 7) % 7
+        val daysToMonday =
+            (DayOfWeek.MONDAY.isoDayNumber - september1.dayOfWeek.isoDayNumber + 7) % 7
         val laborDay = september1.plus(daysToMonday, DateTimeUnit.DAY)
         return laborDay.plus(3, DateTimeUnit.DAY)
     }
@@ -52,7 +53,10 @@ object SeasonCalendar {
      * Best guess of the week being played on [now]. Dates before the opener map to week 1, and
      * dates past week 18 map to the postseason rounds in order.
      */
-    fun estimateWeek(now: Instant, timeZone: TimeZone = TimeZone.currentSystemDefault()): SeasonWeek {
+    fun estimateWeek(
+        now: Instant,
+        timeZone: TimeZone = TimeZone.currentSystemDefault(),
+    ): SeasonWeek {
         val year = currentSeasonYear(now, timeZone)
         val today = now.toLocalDateTime(timeZone).date
         val opener = week1Kickoff(year)

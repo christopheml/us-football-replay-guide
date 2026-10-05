@@ -25,7 +25,13 @@ import com.nflmustwatch.core.model.Team
 @Composable
 fun TeamCrest(team: Team, modifier: Modifier = Modifier, size: Dp = 40.dp) {
     val background = teamColor(team.primaryColor, MaterialTheme.colorScheme.secondaryContainer)
-    val foreground = if (background.luminance() > 0.5f) Color.Black.copy(alpha = 0.8f) else Color.White
+    val foreground = if (background.luminance() >
+        0.5f
+    ) {
+        Color.Black.copy(alpha = 0.8f)
+    } else {
+        Color.White
+    }
 
     Box(
         modifier = modifier.size(size).background(background, CircleShape),

@@ -276,7 +276,11 @@ private fun StatsCard(insights: GameInsights) {
         insights.sacks?.let { add("Sacks" to it.toString()) }
         insights.turnovers?.let { add("Turnovers" to it.toString()) }
         add("Changements de leader" to insights.leadChanges.toString())
-        if (insights.largestComeback > 0) add("Plus gros retard comblé" to "${insights.largestComeback} pts")
+        if (insights.largestComeback >
+            0
+        ) {
+            add("Plus gros retard comblé" to "${insights.largestComeback} pts")
+        }
         insights.bestPasserRating?.let { add("Meilleur passer rating" to it.toString()) }
     }
 

@@ -17,11 +17,8 @@ enum class SeasonPhase(val espnSeasonType: Int) {
 
 /** Identifies one week of one NFL season, which is how the schedule is paginated. */
 @Serializable
-data class SeasonWeek(
-    val year: Int,
-    val phase: SeasonPhase,
-    val number: Int,
-) : Comparable<SeasonWeek> {
+data class SeasonWeek(val year: Int, val phase: SeasonPhase, val number: Int) :
+    Comparable<SeasonWeek> {
 
     override fun compareTo(other: SeasonWeek): Int = when {
         year != other.year -> year.compareTo(other.year)
@@ -36,7 +33,9 @@ data class SeasonWeek(
     val labelKey: String
         get() = when (phase) {
             SeasonPhase.PRESEASON -> "preseason.$number"
+
             SeasonPhase.REGULAR -> "week.$number"
+
             SeasonPhase.POSTSEASON -> when (number) {
                 1 -> "postseason.wildcard"
                 2 -> "postseason.divisional"

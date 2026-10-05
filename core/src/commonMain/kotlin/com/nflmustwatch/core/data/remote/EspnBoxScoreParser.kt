@@ -17,16 +17,15 @@ internal fun BoxScoreTeamDto.statValue(name: String): String? =
  */
 internal object EspnBoxScoreParser {
 
-    fun bestPasserRating(summary: SummaryDto): Double? =
-        summary.boxscore?.players.orEmpty()
-            .flatMap { block -> block.statistics.filter { it.name.equals("passing", true) } }
-            .flatMap { group -> group.athletes.map { group to it } }
-            .mapNotNull { (group, entry) ->
-                val attempts = entry.completionsAttempts(group)?.second ?: 0
-                val rating = entry.number(group, "RTG")
-                if (attempts >= MIN_PASSING_ATTEMPTS) rating else null
-            }
-            .maxOrNull()
+    fun bestPasserRating(summary: SummaryDto): Double? = summary.boxscore?.players.orEmpty()
+        .flatMap { block -> block.statistics.filter { it.name.equals("passing", true) } }
+        .flatMap { group -> group.athletes.map { group to it } }
+        .mapNotNull { (group, entry) ->
+            val attempts = entry.completionsAttempts(group)?.second ?: 0
+            val rating = entry.number(group, "RTG")
+            if (attempts >= MIN_PASSING_ATTEMPTS) rating else null
+        }
+        .maxOrNull()
 
     fun standoutPerformances(summary: SummaryDto): List<StandoutPerformance> =
         summary.boxscore?.players.orEmpty().flatMap { block ->

@@ -49,6 +49,9 @@ Les données viennent de l'API publique d'ESPN, sans clé mais non documentée.
 # Notes de la semaine en cours dans le terminal, sans spoiler
 # (--args="--spoilers" ajoute les scores et le détail des notes)
 ./gradlew :cli:run
+
+# Formatage du code (ktlint, style IntelliJ IDEA)
+./gradlew spotlessApply
 ```
 
 Le build demande un JDK 26 et le SDK Android, référencé par `sdk.dir` dans `local.properties`.
@@ -59,5 +62,5 @@ Les cibles iOS compilent, mais seule l'app Android est livrée.
 
 ## Intégration continue
 
-- `ci.yml` lance les tests de la logique partagée à chaque push et chaque PR.
+- `ci.yml` lance les tests de la logique partagée et vérifie le formatage à chaque push et chaque PR.
 - `build-apk.yml` publie l'APK de debug en artefact à chaque merge sur `main`.

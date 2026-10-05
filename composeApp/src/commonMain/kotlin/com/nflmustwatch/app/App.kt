@@ -150,6 +150,7 @@ private fun HomeScreen(
                 modifier = Modifier.padding(top = padding.calculateTopPadding()),
                 contentPadding = padding,
             )
+
             else -> ScheduleScreen(
                 viewModel = viewModel { ScheduleViewModel(graph.repository, graph.preferences) },
                 onGameClick = onGameClick,

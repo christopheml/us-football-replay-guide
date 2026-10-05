@@ -8,10 +8,7 @@ import com.nflmustwatch.core.domain.MustWatchDigest
  * Hand-rolled dependency graph. The app has three services; a DI framework would cost more than
  * it saves.
  */
-class AppGraph(
-    val repository: GameRepository,
-    val preferences: AppPreferences,
-) {
+class AppGraph(val repository: GameRepository, val preferences: AppPreferences) {
     val digest: MustWatchDigest = MustWatchDigest(repository, preferences)
 }
 

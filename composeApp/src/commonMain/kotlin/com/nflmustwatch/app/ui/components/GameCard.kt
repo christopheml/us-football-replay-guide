@@ -80,7 +80,10 @@ fun GameCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Text(
-                    text = listOfNotNull(game.broadcast, Formatting.statusLabel(game, revealed = revealed))
+                    text = listOfNotNull(
+                        game.broadcast,
+                        Formatting.statusLabel(game, revealed = revealed),
+                    )
                         .joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -141,15 +144,18 @@ private fun RatingSlot(game: Game, ratingInProgress: Boolean) {
                 tier = interest.tier,
                 partialStats = interest.hasPartialStats,
             )
+
             ratingInProgress && game.isRateable -> CircularProgressIndicator(
                 modifier = Modifier.size(24.dp),
                 strokeWidth = 2.dp,
             )
+
             game.isRateable -> Text(
                 text = "—",
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+
             else -> Surface(
                 shape = MaterialTheme.shapes.small,
                 color = MaterialTheme.colorScheme.surfaceContainerHighest,

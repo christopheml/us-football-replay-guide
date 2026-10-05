@@ -19,3 +19,4 @@ jobs:
       # The Android application module needs the Android SDK; the shared module does not, and it
       # is where the scoring engine and the ESPN mappers live.
       - run: ./gradlew -PskipAndroidApp=true :core:jvmTest
+      - run: ./gradlew -PskipAndroidApp=true spotlessCheck

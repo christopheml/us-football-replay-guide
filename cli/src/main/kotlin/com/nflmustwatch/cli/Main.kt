@@ -5,10 +5,10 @@ import com.nflmustwatch.core.model.Game
 import com.nflmustwatch.core.model.GameState
 import com.nflmustwatch.core.model.InterestScore
 import com.nflmustwatch.core.text.Labels
-import kotlin.system.exitProcess
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
+import kotlin.system.exitProcess
 
 private const val USAGE = "Usage : nfl-must-watch [--spoilers]"
 
@@ -19,7 +19,9 @@ private const val USAGE = "Usage : nfl-must-watch [--spoilers]"
 fun main(args: Array<String>) {
     val spoilers = when {
         args.isEmpty() -> false
+
         args.toList() == listOf("--spoilers") -> true
+
         else -> {
             System.err.println(USAGE)
             exitProcess(2)
@@ -74,5 +76,10 @@ private fun status(game: Game): String = when (game.status.state) {
 
 private fun kickoff(game: Game): String {
     val local = game.kickoff.toLocalDateTime(TimeZone.currentSystemDefault())
-    return "%02d/%02d %02d:%02d".format(local.day, local.month.ordinal + 1, local.hour, local.minute)
+    return "%02d/%02d %02d:%02d".format(
+        local.day,
+        local.month.ordinal + 1,
+        local.hour,
+        local.minute,
+    )
 }

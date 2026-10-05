@@ -34,8 +34,20 @@ class InterestScoreCalculatorTest {
         biggestSwing = 0.48,
         bestPasserRating = 132.0,
         standoutPerformances = listOf(
-            StandoutPerformance("A. Quarterback", "KC", PerformanceCategory.PASSING, "341 YDS · 4 TD", 0.9),
-            StandoutPerformance("B. Receiver", "BUF", PerformanceCategory.RECEIVING, "142 YDS · 2 TD", 0.8),
+            StandoutPerformance(
+                "A. Quarterback",
+                "KC",
+                PerformanceCategory.PASSING,
+                "341 YDS · 4 TD",
+                0.9,
+            ),
+            StandoutPerformance(
+                "B. Receiver",
+                "BUF",
+                PerformanceCategory.RECEIVING,
+                "142 YDS · 2 TD",
+                0.8,
+            ),
         ),
         isPostseason = true,
         isPrimetime = true,
@@ -167,12 +179,33 @@ class InterestScoreCalculatorTest {
     fun `a player standing out in two stat groups is named once`() {
         val twoWay = thriller.copy(
             standoutPerformances = listOf(
-                StandoutPerformance("C. Safety", "NYG", PerformanceCategory.DEFENSE, "1 INT · 1 TD", 0.7),
-                StandoutPerformance("C. Safety", "NYG", PerformanceCategory.DEFENSE, "4 TCK · 1 TD", 0.6),
-                StandoutPerformance("B. Receiver", "BUF", PerformanceCategory.RECEIVING, "142 YDS · 2 TD", 0.5),
+                StandoutPerformance(
+                    "C. Safety",
+                    "NYG",
+                    PerformanceCategory.DEFENSE,
+                    "1 INT · 1 TD",
+                    0.7,
+                ),
+                StandoutPerformance(
+                    "C. Safety",
+                    "NYG",
+                    PerformanceCategory.DEFENSE,
+                    "4 TCK · 1 TD",
+                    0.6,
+                ),
+                StandoutPerformance(
+                    "B. Receiver",
+                    "BUF",
+                    PerformanceCategory.RECEIVING,
+                    "142 YDS · 2 TD",
+                    0.5,
+                ),
             ),
         )
-        val stars = calculator.score(twoWay).highlights.filter { it.kind == HighlightKind.STAR_PERFORMANCE }
+        val stars = calculator.score(twoWay).highlights.filter {
+            it.kind ==
+                HighlightKind.STAR_PERFORMANCE
+        }
         assertEquals(listOf("C. Safety", "B. Receiver"), stars.map { it.playerName })
         assertEquals("1 INT · 1 TD", stars.first().statLine)
     }
@@ -196,7 +229,8 @@ class InterestScoreCalculatorTest {
         assertTrue(score.hasPartialStats, "a partial score must be flagged for the UI")
         assertTrue(
             score.value >= calculator.score(thriller).value - 10,
-            "excluding unknown criteria must not sink the score: ${score.value} vs ${calculator.score(thriller).value}",
+            "excluding unknown criteria must not sink the score: " +
+                "${score.value} vs ${calculator.score(thriller).value}",
         )
     }
 
@@ -217,6 +251,11 @@ class InterestScoreCalculatorTest {
 
     @Test
     fun `a blowout is flagged`() {
-        assertTrue(calculator.score(shootoutBlowout).highlights.any { it.kind == HighlightKind.BLOWOUT })
+        assertTrue(
+            calculator.score(shootoutBlowout).highlights.any {
+                it.kind ==
+                    HighlightKind.BLOWOUT
+            },
+        )
     }
 }

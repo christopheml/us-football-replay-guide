@@ -71,9 +71,12 @@ internal object EspnInsightsMapper {
             isPostseason = game?.week?.phase?.espnSeasonType == 3 ||
                 summary.header?.season?.type == 3,
             isPrimetime = game?.isPrimetime
-                ?: EspnScheduleMapper.parseInstant(competition?.date)?.let(EspnScheduleMapper::isPrimetime)
+                ?: EspnScheduleMapper.parseInstant(
+                    competition?.date,
+                )?.let(EspnScheduleMapper::isPrimetime)
                 ?: false,
-            isConferenceGame = game?.isConferenceGame ?: competition?.conferenceCompetition ?: false,
+            isConferenceGame =
+            game?.isConferenceGame ?: competition?.conferenceCompetition ?: false,
             bothTeamsWinning = game?.let { hasWinningRecord(it) } ?: false,
         )
     }
@@ -141,7 +144,9 @@ internal object EspnInsightsMapper {
     private fun biggestSwing(summary: SummaryDto): Double? {
         val samples = summary.winprobability
         if (samples.size < MIN_WIN_PROBABILITY_SAMPLES) return null
-        return samples.zipWithNext { a, b -> abs(b.homeWinPercentage - a.homeWinPercentage) }.maxOrNull()
+        return samples.zipWithNext { a, b ->
+            abs(b.homeWinPercentage - a.homeWinPercentage)
+        }.maxOrNull()
     }
 
     private fun ScoringPlayDto.isTouchdown(): Boolean =
@@ -193,7 +198,14 @@ internal object EspnInsightsMapper {
     )
 
     private val NON_SCRIMMAGE_PLAY_KEYWORDS = listOf(
-        "punt", "kickoff", "field goal", "penalty", "timeout", "end of", "two-minute", "extra point",
+        "punt",
+        "kickoff",
+        "field goal",
+        "penalty",
+        "timeout",
+        "end of",
+        "two-minute",
+        "extra point",
     )
 
     private const val LONG_TOUCHDOWN_YARDS = 40

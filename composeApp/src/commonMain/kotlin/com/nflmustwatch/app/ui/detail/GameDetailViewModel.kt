@@ -34,7 +34,9 @@ class GameDetailViewModel(
 
     init {
         viewModelScope.launch {
-            preferences.settings.collect { settings -> _state.update { it.copy(settings = settings) } }
+            preferences.settings.collect { settings ->
+                _state.update { it.copy(settings = settings) }
+            }
         }
         if (game.isRateable) {
             viewModelScope.launch { loadRating(game) }

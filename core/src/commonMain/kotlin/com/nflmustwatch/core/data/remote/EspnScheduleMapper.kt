@@ -12,9 +12,9 @@ import com.nflmustwatch.core.model.GameStatus
 import com.nflmustwatch.core.model.SeasonPhase
 import com.nflmustwatch.core.model.SeasonWeek
 import com.nflmustwatch.core.model.Team
-import kotlin.time.Instant
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Instant
 
 /** Kickoff times are compared in US Eastern time, which is how the NFL schedule is built. */
 internal val NflTimeZone: TimeZone = TimeZone.of("America/New_York")
@@ -26,7 +26,11 @@ internal object EspnScheduleMapper {
             toGame(event, scoreboard, fallbackWeek)
         }.sortedBy { it.kickoff }
 
-    private fun toGame(event: EventDto, scoreboard: ScoreboardDto, fallbackWeek: SeasonWeek?): Game? {
+    private fun toGame(
+        event: EventDto,
+        scoreboard: ScoreboardDto,
+        fallbackWeek: SeasonWeek?,
+    ): Game? {
         val competition = event.competitions.firstOrNull() ?: return null
         val kickoff = parseInstant(competition.date ?: event.date) ?: return null
         val home = competition.competitors.firstOrNull { it.homeAway == "home" } ?: return null
@@ -35,7 +39,8 @@ internal object EspnScheduleMapper {
         val week = SeasonWeek(
             year = event.season?.year ?: scoreboard.season?.year ?: fallbackWeek?.year ?: 0,
             phase = SeasonPhase.fromEspnSeasonType(
-                event.season?.type ?: scoreboard.season?.type ?: fallbackWeek?.phase?.espnSeasonType ?: 2,
+                event.season?.type ?: scoreboard.season?.type ?: fallbackWeek?.phase?.espnSeasonType
+                    ?: 2,
             ),
             number = event.week?.number ?: scoreboard.week?.number ?: fallbackWeek?.number ?: 0,
         )
@@ -65,9 +70,13 @@ internal object EspnScheduleMapper {
         val state = when {
             name.contains("POSTPONED") || name.contains("CANCELED") || name.contains("SUSPENDED") ->
                 GameState.POSTPONED
+
             type?.completed == true -> GameState.FINAL
+
             type?.state == "in" -> GameState.IN_PROGRESS
+
             type?.state == "post" -> GameState.FINAL
+
             else -> GameState.SCHEDULED
         }
         val period = competition.status?.period ?: 0
@@ -79,7 +88,11 @@ internal object EspnScheduleMapper {
         )
     }
 
-    private fun toResult(status: GameStatus, home: CompetitorDto, away: CompetitorDto): GameResult? {
+    private fun toResult(
+        status: GameStatus,
+        home: CompetitorDto,
+        away: CompetitorDto,
+    ): GameResult? {
         if (status.state != GameState.FINAL) return null
         val homeScore = home.score.toIntOrNull() ?: return null
         val awayScore = away.score.toIntOrNull() ?: return null
@@ -113,8 +126,7 @@ internal object EspnScheduleMapper {
     )
 
     /** Night games start at or after 7pm Eastern (Thursday, Sunday and Monday night windows). */
-    fun isPrimetime(kickoff: Instant): Boolean =
-        kickoff.toLocalDateTime(NflTimeZone).hour >= 19
+    fun isPrimetime(kickoff: Instant): Boolean = kickoff.toLocalDateTime(NflTimeZone).hour >= 19
 
     /**
      * ESPN sometimes omits the seconds (`2025-09-21T17:00Z`), which strict ISO-8601 parsing

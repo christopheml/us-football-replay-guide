@@ -26,4 +26,3 @@ if (!skipAndroidApp) {
     include(":composeApp")
     include(":androidApp")
 }
-

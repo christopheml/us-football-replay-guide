@@ -4,9 +4,9 @@ import com.nflmustwatch.core.model.Game
 import com.nflmustwatch.core.model.GameInsights
 import com.nflmustwatch.core.model.InterestScore
 import com.nflmustwatch.core.model.SeasonWeek
-import kotlin.time.Instant
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlin.time.Instant
 
 /** Default cache: good enough for tests and for iOS until a persistent one is wired in. */
 class InMemoryGameDataCache : GameDataCache {
@@ -29,7 +29,9 @@ class InMemoryGameDataCache : GameDataCache {
         mutex.withLock { ratings[gameId] = CachedRating(score, insights) }
     }
 
-    override suspend fun allRatings(): Map<String, CachedRating> = mutex.withLock { ratings.toMap() }
+    override suspend fun allRatings(): Map<String, CachedRating> = mutex.withLock {
+        ratings.toMap()
+    }
 
     override suspend fun clear() {
         mutex.withLock {

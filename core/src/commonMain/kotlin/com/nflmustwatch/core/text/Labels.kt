@@ -31,7 +31,9 @@ object Labels {
 
     fun week(week: SeasonWeek): String = when (week.phase) {
         SeasonPhase.PRESEASON -> "Préseason ${week.number}"
+
         SeasonPhase.REGULAR -> "Semaine ${week.number}"
+
         SeasonPhase.POSTSEASON -> when (week.number) {
             1 -> "Wild Card"
             2 -> "Tour de division"
@@ -46,24 +48,39 @@ object Labels {
         val amount = highlight.amount ?: 0
         return when (highlight.kind) {
             HighlightKind.OVERTIME -> "Prolongation"
+
             HighlightKind.LEAD_CHANGES -> "$amount changements de leader"
+
             HighlightKind.CLOSE_FINISH -> "Fin serrée"
+
             HighlightKind.DECIDED_LATE -> "Décidé dans les deux dernières minutes"
+
             HighlightKind.COMEBACK -> "Remontée de $amount points"
+
             HighlightKind.SHOOTOUT -> "Festival offensif · $amount points"
+
             HighlightKind.BIG_PLAYS -> "$amount actions explosives"
+
             HighlightKind.RETURN_TOUCHDOWN ->
                 if (amount > 1) "$amount touchdowns sur retour" else "Touchdown sur retour"
+
             HighlightKind.TURNOVER_FEST -> "$amount turnovers"
+
             HighlightKind.SACK_FEST -> "$amount sacks"
-            HighlightKind.NAIL_BITER_WIN_PROBABILITY -> "Retournement à $amount % de win probability"
+
+            HighlightKind.NAIL_BITER_WIN_PROBABILITY ->
+                "Retournement à $amount % de win probability"
+
             HighlightKind.PLAYOFF_GAME -> "Match de playoffs"
+
             HighlightKind.PRIMETIME -> "Prime time"
+
             HighlightKind.STAR_PERFORMANCE -> buildString {
                 append(highlight.playerName ?: "")
                 highlight.teamAbbreviation?.takeIf { it.isNotBlank() }?.let { append(" ($it)") }
                 highlight.statLine?.let { append(" · $it") }
             }.trim()
+
             HighlightKind.BLOWOUT -> "Écart final de $amount points"
         }
     }

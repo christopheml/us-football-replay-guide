@@ -9,8 +9,8 @@ import com.nflmustwatch.core.text.Labels
  * The app's own wording; labels shared with other front ends live in `core`'s `Labels`. Nothing
  * here may reveal a result.
  */
+@Suppress("ktlint:standard:property-naming") // Read like string resources, not constants.
 object Strings {
-
     const val appName = "NFL Must Watch"
     const val tabSchedule = "Calendrier"
     const val tabMustWatch = "À voir"
@@ -31,7 +31,8 @@ object Strings {
     const val postponed = "Reporté"
 
     const val emptyWeek = "Aucun match pour cette semaine."
-    const val emptyMustWatch = "Rien de marquant sur la période. Revenez après la prochaine journée."
+    const val emptyMustWatch =
+        "Rien de marquant sur la période. Revenez après la prochaine journée."
     const val loadError = "Impossible de charger le calendrier. Vérifiez votre connexion."
     const val retry = "Réessayer"
 
@@ -55,14 +56,22 @@ object Strings {
     const val kickoffLabel = "Coup d'envoi"
 
     fun weekShort(week: SeasonWeek): String = when (week.phase) {
-        SeasonPhase.PRESEASON -> "PS ${week.number}"
-        SeasonPhase.REGULAR -> "S${week.number}"
-        SeasonPhase.POSTSEASON -> when (week.number) {
-            1 -> "WC"
-            2 -> "Div"
-            3 -> "Conf"
-            4 -> "PB"
-            else -> "SB"
+        SeasonPhase.PRESEASON -> {
+            "PS ${week.number}"
+        }
+
+        SeasonPhase.REGULAR -> {
+            "S${week.number}"
+        }
+
+        SeasonPhase.POSTSEASON -> {
+            when (week.number) {
+                1 -> "WC"
+                2 -> "Div"
+                3 -> "Conf"
+                4 -> "PB"
+                else -> "SB"
+            }
         }
     }
 
@@ -72,8 +81,13 @@ object Strings {
         return "* Note calculée sans les statistiques $names, absentes chez ESPN."
     }
 
-    fun gamesPlayed(count: Int): String =
-        if (count <= 1) "$count match joué" else "$count matchs joués"
+    fun gamesPlayed(count: Int): String = if (count <=
+        1
+    ) {
+        "$count match joué"
+    } else {
+        "$count matchs joués"
+    }
 
     fun digestTitle(count: Int): String = when {
         count <= 0 -> "Rien à signaler hier"

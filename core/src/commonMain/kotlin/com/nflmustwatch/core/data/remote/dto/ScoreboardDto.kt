@@ -11,15 +11,10 @@ internal data class ScoreboardDto(
 )
 
 @Serializable
-internal data class SeasonDto(
-    val year: Int = 0,
-    val type: Int = 2,
-)
+internal data class SeasonDto(val year: Int = 0, val type: Int = 2)
 
 @Serializable
-internal data class WeekDto(
-    val number: Int = 0,
-)
+internal data class WeekDto(val number: Int = 0)
 
 @Serializable
 internal data class EventDto(
@@ -44,9 +39,7 @@ internal data class CompetitionDto(
 )
 
 @Serializable
-internal data class VenueDto(
-    val fullName: String? = null,
-)
+internal data class VenueDto(val fullName: String? = null)
 
 @Serializable
 internal data class BroadcastDto(
@@ -103,9 +96,7 @@ internal data class TeamDto(
 )
 
 @Serializable
-internal data class LogoDto(
-    val href: String? = null,
-)
+internal data class LogoDto(val href: String? = null)
 
 @Serializable
 internal data class SeasonWeeksDto(
@@ -113,9 +104,7 @@ internal data class SeasonWeeksDto(
 )
 
 @Serializable
-internal data class LeagueDto(
-    val calendar: List<CalendarEntryDto> = emptyList(),
-)
+internal data class LeagueDto(val calendar: List<CalendarEntryDto> = emptyList())
 
 @Serializable
 internal data class CalendarEntryDto(

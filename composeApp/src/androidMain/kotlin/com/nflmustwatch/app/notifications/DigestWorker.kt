@@ -9,10 +9,8 @@ import com.nflmustwatch.app.AppServices
  * Runs once a day, early: rates yesterday's games and, if any of them are worth it, posts the
  * digest. Ratings land in the shared cache, so opening the app afterwards is instant.
  */
-class DigestWorker(
-    context: Context,
-    parameters: WorkerParameters,
-) : CoroutineWorker(context, parameters) {
+class DigestWorker(context: Context, parameters: WorkerParameters) :
+    CoroutineWorker(context, parameters) {
 
     override suspend fun doWork(): Result {
         val graph = runCatching { AppServices.graph }.getOrNull() ?: return Result.retry()

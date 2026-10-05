@@ -11,10 +11,6 @@ import com.nflmustwatch.core.model.InterestScore
 import com.nflmustwatch.core.model.SeasonPhase
 import com.nflmustwatch.core.model.SeasonWeek
 import com.nflmustwatch.core.scoring.InterestScoreCalculator
-import kotlin.time.Clock
-import kotlin.time.Duration.Companion.days
-import kotlin.time.Duration.Companion.hours
-import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -23,6 +19,10 @@ import kotlinx.coroutines.sync.withPermit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
 
 internal class DefaultGameRepository(
     private val api: EspnApi,
@@ -116,8 +116,10 @@ internal class DefaultGameRepository(
 
     private fun SeasonWeek.previous(): SeasonWeek? = when {
         number > 1 -> copy(number = number - 1)
+
         phase == SeasonPhase.POSTSEASON ->
             SeasonWeek(year, SeasonPhase.REGULAR, SeasonCalendar.REGULAR_SEASON_WEEKS)
+
         else -> null
     }
 

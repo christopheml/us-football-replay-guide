@@ -9,6 +9,7 @@ import platform.UIKit.UIViewController
  * iOS entry point. The shared UI already runs here; what iOS still lacks is persistent settings
  * and a background refresh, which is why the digest is Android-only for now.
  */
+@Suppress("ktlint:standard:function-naming") // Name expected by the Xcode project.
 fun MainViewController(): UIViewController {
     if (!AppServices.isInstalled) {
         AppServices.install(

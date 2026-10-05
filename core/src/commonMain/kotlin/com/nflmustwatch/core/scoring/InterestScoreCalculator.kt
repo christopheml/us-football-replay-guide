@@ -15,9 +15,7 @@ import kotlin.math.roundToInt
  * Every criterion is normalised to 0..1 before being weighted, and each family combines several
  * signals so that missing data degrades the score gracefully instead of breaking it.
  */
-class InterestScoreCalculator(
-    private val weights: ScoreWeights = ScoreWeights.Default,
-) {
+class InterestScoreCalculator(private val weights: ScoreWeights = ScoreWeights.Default) {
 
     fun score(insights: GameInsights): InterestScore {
         val breakdown = listOfNotNull(
@@ -88,7 +86,16 @@ class InterestScoreCalculator(
 
     /** What the game was worth beyond the entertainment: round, slot, quality of the teams. */
     private fun stakes(insights: GameInsights): Double? = WeightedAverage().apply {
-        add(0.45, if (insights.isPostseason) 1.0 else if (insights.isConferenceGame) 0.35 else 0.0)
+        add(
+            0.45,
+            if (insights.isPostseason) {
+                1.0
+            } else if (insights.isConferenceGame) {
+                0.35
+            } else {
+                0.0
+            },
+        )
         add(0.30, insights.isPrimetime)
         add(0.25, insights.bothTeamsWinning)
     }.valueOrNull()
@@ -109,19 +116,31 @@ class InterestScoreCalculator(
         if (insights.totalPoints >= 55) {
             add(Highlight(HighlightKind.SHOOTOUT, amount = insights.totalPoints))
         }
-        insights.bigPlays?.takeIf { it >= 6 }?.let { add(Highlight(HighlightKind.BIG_PLAYS, amount = it)) }
+        insights.bigPlays?.takeIf {
+            it >= 6
+        }?.let { add(Highlight(HighlightKind.BIG_PLAYS, amount = it)) }
         insights.returnTouchdowns?.takeIf { it >= 1 }
             ?.let { add(Highlight(HighlightKind.RETURN_TOUCHDOWN, amount = it)) }
         insights.turnovers?.takeIf { it >= 4 }
             ?.let { add(Highlight(HighlightKind.TURNOVER_FEST, amount = it)) }
-        insights.sacks?.takeIf { it >= 7 }?.let { add(Highlight(HighlightKind.SACK_FEST, amount = it)) }
+        insights.sacks?.takeIf {
+            it >= 7
+        }?.let { add(Highlight(HighlightKind.SACK_FEST, amount = it)) }
         insights.biggestSwing?.let { swing ->
             if (swing >= 0.35) {
-                add(Highlight(HighlightKind.NAIL_BITER_WIN_PROBABILITY, amount = (swing * 100).roundToInt()))
+                add(
+                    Highlight(
+                        HighlightKind.NAIL_BITER_WIN_PROBABILITY,
+                        amount = (swing * 100).roundToInt(),
+                    ),
+                )
             }
         }
-        if (insights.isPostseason) add(Highlight(HighlightKind.PLAYOFF_GAME))
-        else if (insights.isPrimetime) add(Highlight(HighlightKind.PRIMETIME))
+        if (insights.isPostseason) {
+            add(Highlight(HighlightKind.PLAYOFF_GAME))
+        } else if (insights.isPrimetime) {
+            add(Highlight(HighlightKind.PRIMETIME))
+        }
 
         insights.standoutPerformances
             .sortedByDescending { it.rating }

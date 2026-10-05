@@ -85,21 +85,13 @@ internal data class ScoringTypeDto(
 )
 
 @Serializable
-internal data class PlayTypeDto(
-    val text: String? = null,
-    val abbreviation: String? = null,
-)
+internal data class PlayTypeDto(val text: String? = null, val abbreviation: String? = null)
 
 @Serializable
-internal data class PeriodDto(
-    val number: Int = 0,
-)
+internal data class PeriodDto(val number: Int = 0)
 
 @Serializable
-internal data class ClockDto(
-    val displayValue: String? = null,
-    val value: Double? = null,
-)
+internal data class ClockDto(val displayValue: String? = null, val value: Double? = null)
 
 @Serializable
 internal data class WinProbabilityDto(
@@ -109,14 +101,10 @@ internal data class WinProbabilityDto(
 )
 
 @Serializable
-internal data class DrivesDto(
-    val previous: List<DriveDto> = emptyList(),
-)
+internal data class DrivesDto(val previous: List<DriveDto> = emptyList())
 
 @Serializable
-internal data class DriveDto(
-    val plays: List<PlayDto> = emptyList(),
-)
+internal data class DriveDto(val plays: List<PlayDto> = emptyList())
 
 @Serializable
 internal data class PlayDto(

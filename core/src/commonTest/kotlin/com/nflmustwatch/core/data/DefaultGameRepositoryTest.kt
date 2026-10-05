@@ -15,14 +15,14 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertNotNull
-import kotlin.test.assertTrue
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.serialization.json.Json
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
 
 class DefaultGameRepositoryTest {
 
@@ -38,10 +38,12 @@ class DefaultGameRepositoryTest {
             val path = request.url.encodedPath
             when {
                 offline -> respondError(HttpStatusCode.ServiceUnavailable)
+
                 path.endsWith("/summary") -> {
                     summaryCalls++
                     respond(EspnFixtures.summary, HttpStatusCode.OK, jsonHeaders)
                 }
+
                 else -> {
                     scoreboardCalls++
                     respond(EspnFixtures.scoreboard, HttpStatusCode.OK, jsonHeaders)
@@ -57,7 +59,13 @@ class DefaultGameRepositoryTest {
         val client = HttpClient(backend.engine()) {
             expectSuccess = true
             install(ContentNegotiation) {
-                json(Json { ignoreUnknownKeys = true; isLenient = true; explicitNulls = false })
+                json(
+                    Json {
+                        ignoreUnknownKeys = true
+                        isLenient = true
+                        explicitNulls = false
+                    },
+                )
             }
         }
         return DefaultGameRepository(api = EspnApi(client), cache = InMemoryGameDataCache())
@@ -105,7 +113,11 @@ class DefaultGameRepositoryTest {
         val again = repository.rating(game).getOrThrow()
 
         assertEquals(rated.score, again.score)
-        assertEquals(1, backend.summaryCalls, "a final score never changes, so neither does its rating")
+        assertEquals(
+            1,
+            backend.summaryCalls,
+            "a final score never changes, so neither does its rating",
+        )
         assertTrue(rated.score.value in 1..100)
         assertEquals(5, rated.insights.touchdowns)
     }
