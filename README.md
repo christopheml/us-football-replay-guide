@@ -30,6 +30,7 @@ que comptée comme un zéro. La note se lit en quatre paliers, de « à ne pas m
 core/        logique partagée, sans API Android : modèle, calcul de la note, données
 composeApp/  interface Compose partagée entre Android et iOS
 androidApp/  coquille d'application Android
+cli/         ligne de commande : les notes de la semaine en cours
 ```
 
 Les données viennent de l'API publique d'ESPN, sans clé mais non documentée.
@@ -42,6 +43,10 @@ Les données viennent de l'API publique d'ESPN, sans clé mais non documentée.
 
 # Application Android
 ./gradlew :androidApp:assembleDebug
+
+# Notes de la semaine en cours dans le terminal, sans spoiler
+# (--args="--spoilers" ajoute les scores et toutes les raisons)
+./gradlew :cli:run
 ```
 
 Le build demande un JDK 26 et le SDK Android, référencé par `sdk.dir` dans `local.properties`.
