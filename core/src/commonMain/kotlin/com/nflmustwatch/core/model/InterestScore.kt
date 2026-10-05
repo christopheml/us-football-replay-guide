@@ -40,8 +40,6 @@ enum class InterestTier {
  */
 @Serializable
 enum class HighlightKind {
-    /** Sums up every "it stayed tight" signal below. */
-    SUSPENSE,
     SHOOTOUT,
     BIG_PLAYS,
     RETURN_TOUCHDOWN,

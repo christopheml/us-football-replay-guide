@@ -93,19 +93,8 @@ class InterestScoreCalculator(
         add(0.25, insights.bothTeamsWinning)
     }.valueOrNull()
 
-    /**
-     * True when the game was still in the balance late. The individual signals behind this each
-     * describe the ending, so only this unnumbered summary is shown before the reveal.
-     */
-    private fun GameInsights.hasSuspense(): Boolean =
-        wentToOvertime ||
-            finalMargin in 1..4 ||
-            decidedLate ||
-            (biggestSwing ?: 0.0) >= 0.35
-
     /** The reasons shown to the user once the game is revealed. */
     private fun highlights(insights: GameInsights): List<Highlight> = buildList {
-        if (insights.hasSuspense()) add(Highlight(HighlightKind.SUSPENSE))
         if (insights.wentToOvertime) add(Highlight(HighlightKind.OVERTIME))
         if (insights.leadChanges >= 3) {
             add(Highlight(HighlightKind.LEAD_CHANGES, amount = insights.leadChanges))

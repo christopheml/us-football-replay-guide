@@ -45,7 +45,6 @@ object Labels {
     fun highlight(highlight: Highlight): String {
         val amount = highlight.amount ?: 0
         return when (highlight.kind) {
-            HighlightKind.SUSPENSE -> "Suspense jusqu'au bout"
             HighlightKind.OVERTIME -> "Prolongation"
             HighlightKind.LEAD_CHANGES -> "$amount changements de leader"
             HighlightKind.CLOSE_FINISH -> "Fin serrée"

@@ -201,19 +201,13 @@ class InterestScoreCalculatorTest {
     }
 
     @Test
-    fun `a tie counts as suspense and is not penalised for its margin`() {
+    fun `a tie is not penalised for its margin`() {
         // Regular-season overtime can expire level once both teams have had the ball.
         val tie = thriller.copy(gameId = "tie", finalMargin = 0)
-        assertTrue(calculator.score(tie).highlights.any { it.kind == HighlightKind.SUSPENSE })
         assertTrue(
             calculator.score(tie).value >= calculator.score(thriller.copy(finalMargin = 10)).value,
             "a level finish must not score below a ten-point one",
         )
-    }
-
-    @Test
-    fun `a game that was never close carries no suspense flag`() {
-        assertTrue(calculator.score(dud).highlights.none { it.kind == HighlightKind.SUSPENSE })
     }
 
     @Test
