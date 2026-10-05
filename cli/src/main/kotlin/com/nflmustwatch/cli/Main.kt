@@ -12,7 +12,10 @@ import kotlinx.datetime.toLocalDateTime
 
 private const val USAGE = "Usage : nfl-must-watch [--spoilers]"
 
-/** Prints the current week's games with their rating, spoiler-free unless `--spoilers` is given. */
+/**
+ * Prints the current week's games with their rating and tier. `--spoilers` adds the results and the
+ * detailed rating: the points per criterion and the reasons behind them.
+ */
 fun main(args: Array<String>) {
     val spoilers = when {
         args.isEmpty() -> false
@@ -52,8 +55,14 @@ private fun line(game: Game, score: InterestScore?, spoilers: Boolean): String {
     if (score == null) {
         return "  --  %-16s  %-20s  %s".format(status(game), matchup, kickoff(game))
     }
-    val reasons = score.highlights(spoilerFree = !spoilers).joinToString(", ") { Labels.highlight(it) }
-    return "  %2d  %-16s  %-20s  %s".format(score.value, Labels.tier(score.tier), matchup, reasons).trimEnd()
+    val summary = "  %2d  %-16s  %s".format(score.value, Labels.tier(score.tier), matchup)
+    if (!spoilers) return summary
+    // The detailed rating describes how the game unfolded, so it only comes with the result.
+    val breakdown = score.breakdown.joinToString(" · ") {
+        "${Labels.criterion(it.criterion)} ${it.earned.toInt()}/${it.max.toInt()}"
+    }
+    val reasons = score.highlights.joinToString(", ") { Labels.highlight(it) }
+    return listOf(summary, breakdown, reasons).filter { it.isNotEmpty() }.joinToString("\n      ")
 }
 
 private fun status(game: Game): String = when (game.status.state) {

@@ -11,12 +11,13 @@ import com.nflmustwatch.app.MainActivity
 import com.nflmustwatch.app.R
 import com.nflmustwatch.app.ui.Strings
 import com.nflmustwatch.core.domain.MustWatchDigest
+import com.nflmustwatch.core.text.Labels
 
 /**
  * The morning notification.
  *
- * It lists the matchups and their ratings and nothing else: the digest it is built from has
- * already had every score stripped out, and the wording here never implies a winner.
+ * It lists the matchups with their rating and tier and nothing else: the digest it is built from
+ * has already had every score stripped out, and the wording here never implies a winner.
  */
 object DigestNotifier {
 
@@ -41,7 +42,10 @@ object DigestNotifier {
         if (!manager.areNotificationsEnabled()) return
 
         val lines = digest.games.map { game ->
-            val rating = game.interest?.let { if (it.hasPartialStats) "${it.value}*" else "${it.value}" }
+            val rating = game.interest?.let {
+                val value = if (it.hasPartialStats) "${it.value}*" else "${it.value}"
+                "$value · ${Labels.tier(it.tier)}"
+            }
             if (rating != null) "${game.matchup} · $rating" else game.matchup
         }
 

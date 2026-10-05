@@ -21,7 +21,6 @@ import com.nflmustwatch.core.text.Labels
 fun HighlightChips(
     highlights: List<Highlight>,
     modifier: Modifier = Modifier,
-    max: Int = Int.MAX_VALUE,
     containerColor: Color? = null,
     contentColor: Color? = null,
 ) {
@@ -31,7 +30,7 @@ fun HighlightChips(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        highlights.take(max).forEach { highlight ->
+        highlights.forEach { highlight ->
             Surface(
                 shape = MaterialTheme.shapes.small,
                 color = containerColor ?: MaterialTheme.colorScheme.surfaceContainerHighest,

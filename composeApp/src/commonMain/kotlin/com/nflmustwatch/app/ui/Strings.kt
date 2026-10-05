@@ -3,6 +3,7 @@ package com.nflmustwatch.app.ui
 import com.nflmustwatch.core.model.InterestCriterion
 import com.nflmustwatch.core.model.SeasonPhase
 import com.nflmustwatch.core.model.SeasonWeek
+import com.nflmustwatch.core.text.Labels
 
 /**
  * The app's own wording; labels shared with other front ends live in `core`'s `Labels`. Nothing
@@ -47,21 +48,11 @@ object Strings {
     const val settingsAbout = "Données : ESPN. Les notes sont calculées sur l'appareil."
 
     const val breakdownTitle = "Détail de la note"
-    const val highlightsTitle = "Pourquoi le regarder"
     const val revealedHighlightsTitle = "Faits marquants"
     const val gameInfoTitle = "Informations"
     const val venueLabel = "Stade"
     const val broadcastLabel = "Diffusion"
     const val kickoffLabel = "Coup d'envoi"
-
-    fun criterion(criterion: InterestCriterion): String = when (criterion) {
-        InterestCriterion.DRAMA -> "Suspense"
-        InterestCriterion.SCORING -> "Points"
-        InterestCriterion.BIG_PLAYS -> "Actions décisives"
-        InterestCriterion.DEFENSE -> "Défense"
-        InterestCriterion.STAR_POWER -> "Performances"
-        InterestCriterion.STAKES -> "Enjeu"
-    }
 
     fun weekShort(week: SeasonWeek): String = when (week.phase) {
         SeasonPhase.PRESEASON -> "PS ${week.number}"
@@ -77,7 +68,7 @@ object Strings {
 
     /** Explains the asterisk: which families of stats ESPN never published for this game. */
     fun partialStats(missing: List<InterestCriterion>): String {
-        val names = missing.joinToString(", ") { criterion(it).lowercase() }
+        val names = missing.joinToString(", ") { Labels.criterion(it).lowercase() }
         return "* Note calculée sans les statistiques $names, absentes chez ESPN."
     }
 

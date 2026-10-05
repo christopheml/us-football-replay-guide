@@ -20,9 +20,11 @@ que comptée comme un zéro. La note se lit en quatre paliers, de « à ne pas m
 
 - Le résultat est séparé du reste du match : l'interface affiche un match et sa note sans jamais
   toucher au score.
-- La note dit qu'un match était bon, jamais qui l'a gagné.
-- Les raisons derrière une note sont classées selon qu'elles trahissent l'issue ou non ; celles qui
-  en disent trop n'apparaissent qu'une fois le match révélé, et jamais dans la notification.
+- Une note se lit à deux niveaux. Le premier, la valeur et son palier, dit qu'un match était bon,
+  jamais qui l'a gagné : c'est tout ce qu'affichent les listes, la notification et la ligne de
+  commande.
+- Le second, le détail par critère et les raisons de la note, raconte le déroulé du match : il
+  n'apparaît qu'avec le résultat.
 
 ## Architecture
 
@@ -45,7 +47,7 @@ Les données viennent de l'API publique d'ESPN, sans clé mais non documentée.
 ./gradlew :androidApp:assembleDebug
 
 # Notes de la semaine en cours dans le terminal, sans spoiler
-# (--args="--spoilers" ajoute les scores et toutes les raisons)
+# (--args="--spoilers" ajoute les scores et le détail des notes)
 ./gradlew :cli:run
 ```
 

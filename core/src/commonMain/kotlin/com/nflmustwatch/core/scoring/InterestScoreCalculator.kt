@@ -103,10 +103,7 @@ class InterestScoreCalculator(
             decidedLate ||
             (biggestSwing ?: 0.0) >= 0.35
 
-    /**
-     * The reasons shown to the user. Spoiler-safe entries come first so a truncated list stays
-     * usable in spoiler-free mode.
-     */
+    /** The reasons shown to the user once the game is revealed. */
     private fun highlights(insights: GameInsights): List<Highlight> = buildList {
         if (insights.hasSuspense()) add(Highlight(HighlightKind.SUSPENSE))
         if (insights.wentToOvertime) add(Highlight(HighlightKind.OVERTIME))

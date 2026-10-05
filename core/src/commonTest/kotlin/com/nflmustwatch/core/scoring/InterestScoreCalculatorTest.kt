@@ -158,35 +158,9 @@ class InterestScoreCalculatorTest {
     }
 
     @Test
-    fun `spoiler free highlights never name a player or a margin`() {
-        val safe = calculator.score(thriller).highlights(spoilerFree = true)
-        assertTrue(safe.isNotEmpty())
-        assertTrue(safe.none { it.playerName != null })
-        assertTrue(safe.none { it.kind == HighlightKind.STAR_PERFORMANCE })
-        assertTrue(safe.none { it.kind == HighlightKind.BLOWOUT })
-    }
-
-    @Test
-    fun `revealed highlights include the star performances`() {
-        val all = calculator.score(thriller).highlights(spoilerFree = false)
+    fun `highlights include the star performances`() {
+        val all = calculator.score(thriller).highlights
         assertTrue(all.any { it.kind == HighlightKind.STAR_PERFORMANCE && it.playerName != null })
-    }
-
-    @Test
-    fun `suspense stands in for the signals that describe the ending`() {
-        val safe = calculator.score(thriller).highlights(spoilerFree = true)
-        val suspense = safe.single { it.kind == HighlightKind.SUSPENSE }
-        assertEquals(null, suspense.amount, "the suspense flag must not quantify the ending")
-        val revealing = setOf(
-            HighlightKind.OVERTIME,
-            HighlightKind.LEAD_CHANGES,
-            HighlightKind.CLOSE_FINISH,
-            HighlightKind.DECIDED_LATE,
-            HighlightKind.COMEBACK,
-            HighlightKind.NAIL_BITER_WIN_PROBABILITY,
-        )
-        assertTrue(safe.none { it.kind in revealing })
-        assertTrue(calculator.score(thriller).highlights(spoilerFree = false).any { it.kind in revealing })
     }
 
     @Test
@@ -216,7 +190,7 @@ class InterestScoreCalculatorTest {
     fun `a tie counts as suspense and is not penalised for its margin`() {
         // Regular-season overtime can expire level once both teams have had the ball.
         val tie = thriller.copy(gameId = "tie", finalMargin = 0)
-        assertTrue(calculator.score(tie).highlights(spoilerFree = true).any { it.kind == HighlightKind.SUSPENSE })
+        assertTrue(calculator.score(tie).highlights.any { it.kind == HighlightKind.SUSPENSE })
         assertTrue(
             calculator.score(tie).value >= calculator.score(thriller.copy(finalMargin = 10)).value,
             "a level finish must not score below a ten-point one",
@@ -225,21 +199,16 @@ class InterestScoreCalculatorTest {
 
     @Test
     fun `a game that was never close carries no suspense flag`() {
-        val safe = calculator.score(dud).highlights(spoilerFree = true)
-        assertTrue(safe.none { it.kind == HighlightKind.SUSPENSE })
+        assertTrue(calculator.score(dud).highlights.none { it.kind == HighlightKind.SUSPENSE })
     }
 
     @Test
-    fun `overtime is flagged only once revealed`() {
-        val score = calculator.score(thriller)
-        assertTrue(score.highlights(spoilerFree = false).any { it.kind == HighlightKind.OVERTIME })
-        assertTrue(score.highlights(spoilerFree = true).none { it.kind == HighlightKind.OVERTIME })
+    fun `overtime is flagged`() {
+        assertTrue(calculator.score(thriller).highlights.any { it.kind == HighlightKind.OVERTIME })
     }
 
     @Test
-    fun `a blowout is flagged only once revealed`() {
-        val score = calculator.score(shootoutBlowout)
-        assertTrue(score.highlights(spoilerFree = false).any { it.kind == HighlightKind.BLOWOUT })
-        assertTrue(score.highlights(spoilerFree = true).none { it.kind == HighlightKind.BLOWOUT })
+    fun `a blowout is flagged`() {
+        assertTrue(calculator.score(shootoutBlowout).highlights.any { it.kind == HighlightKind.BLOWOUT })
     }
 }

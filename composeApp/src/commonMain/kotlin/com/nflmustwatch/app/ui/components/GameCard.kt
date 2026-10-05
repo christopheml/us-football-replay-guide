@@ -1,6 +1,5 @@
 package com.nflmustwatch.app.ui.components
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,12 +25,14 @@ import com.nflmustwatch.app.ui.Formatting
 import com.nflmustwatch.app.ui.Strings
 import com.nflmustwatch.core.model.Game
 import com.nflmustwatch.core.model.Team
+import com.nflmustwatch.core.text.Labels
 
 /**
  * One game in the season list.
  *
- * The score lives behind [revealed]: while it is false nothing on this card — not the result, not
- * the wording of the highlights — says how the game ended.
+ * The score lives behind [revealed]: while it is false nothing on this card says how the game
+ * ended. The rating shows as its value and tier only; the reasons behind it stay on the detail
+ * screen.
  */
 @Composable
 fun GameCard(
@@ -86,11 +87,11 @@ fun GameCard(
                 )
             }
 
-            val highlights = game.interest?.highlights(spoilerFree = !revealed).orEmpty()
-            AnimatedVisibility(visible = highlights.isNotEmpty()) {
-                HighlightChips(
-                    highlights = highlights,
-                    max = 3,
+            game.interest?.let { interest ->
+                Text(
+                    text = Labels.tier(interest.tier),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = tierColor(interest.tier),
                     modifier = Modifier.padding(top = 12.dp),
                 )
             }

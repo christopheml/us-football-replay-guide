@@ -2,13 +2,14 @@ package com.nflmustwatch.core.text
 
 import com.nflmustwatch.core.model.Highlight
 import com.nflmustwatch.core.model.HighlightKind
+import com.nflmustwatch.core.model.InterestCriterion
 import com.nflmustwatch.core.model.InterestTier
 import com.nflmustwatch.core.model.SeasonPhase
 import com.nflmustwatch.core.model.SeasonWeek
 
 /**
  * Wording shared by every front end (the app and the command line), so a rating reads the same
- * everywhere. Like the rest of the UI wording, nothing here may reveal a result on its own.
+ * everywhere. Only [highlight] describes how a game went; the rest never reveals a result.
  */
 object Labels {
 
@@ -17,6 +18,15 @@ object Labels {
         InterestTier.RECOMMENDED -> "Vaut le coup"
         InterestTier.DECENT -> "Correct"
         InterestTier.SKIPPABLE -> "Zappable"
+    }
+
+    fun criterion(criterion: InterestCriterion): String = when (criterion) {
+        InterestCriterion.DRAMA -> "Suspense"
+        InterestCriterion.SCORING -> "Points"
+        InterestCriterion.BIG_PLAYS -> "Actions décisives"
+        InterestCriterion.DEFENSE -> "Défense"
+        InterestCriterion.STAR_POWER -> "Performances"
+        InterestCriterion.STAKES -> "Enjeu"
     }
 
     fun week(week: SeasonWeek): String = when (week.phase) {
@@ -31,10 +41,7 @@ object Labels {
         }
     }
 
-    /**
-     * Wording for one reason behind a rating. Quantities that would give away the outcome (the
-     * final margin, for instance) are deliberately described rather than numbered.
-     */
+    /** Wording for one reason behind a rating, for revealed games only. */
     fun highlight(highlight: Highlight): String {
         val amount = highlight.amount ?: 0
         return when (highlight.kind) {

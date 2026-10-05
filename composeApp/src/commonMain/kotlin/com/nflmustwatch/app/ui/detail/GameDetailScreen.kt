@@ -206,21 +206,17 @@ private fun RatingCard(
                 }
             }
 
-            interest?.highlights(spoilerFree = !revealed)?.let { highlights ->
-                if (highlights.isNotEmpty()) {
-                    Text(
-                        text = if (revealed) Strings.revealedHighlightsTitle else Strings.highlightsTitle,
-                        style = MaterialTheme.typography.titleSmall,
-                    )
-                    HighlightChips(
-                        highlights = highlights,
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
-                        contentColor = MaterialTheme.colorScheme.onSurface,
-                    )
-                }
+            // Like the score, the reasons and the breakdown describe how the game unfolded.
+            interest?.highlights?.takeIf { revealed && it.isNotEmpty() }?.let { highlights ->
+                Text(Strings.revealedHighlightsTitle, style = MaterialTheme.typography.titleSmall)
+                HighlightChips(
+                    highlights = highlights,
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                )
             }
 
-            interest?.breakdown?.takeIf { it.isNotEmpty() }?.let { breakdown ->
+            interest?.breakdown?.takeIf { revealed && it.isNotEmpty() }?.let { breakdown ->
                 Text(Strings.breakdownTitle, style = MaterialTheme.typography.titleSmall)
                 breakdown.forEach { CriterionBar(it) }
             }
@@ -253,7 +249,7 @@ private fun CriterionBar(criterion: CriterionScore) {
     Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
         Row(modifier = Modifier.fillMaxWidth()) {
             Text(
-                text = Strings.criterion(criterion.criterion),
+                text = Labels.criterion(criterion.criterion),
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.weight(1f),
             )
