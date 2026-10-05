@@ -54,6 +54,7 @@ composeApp/    Compose Multiplatform (Android + iOS)
   commonMain/  thème Material 3, écrans, ViewModels — tout l'UI est partagé
   androidMain/ Activity, DataStore, cache disque, WorkManager, notification
   iosMain/     point d'entrée UIViewController
+androidApp/    coquille d'application Android : manifeste, icône, thème de lancement
 ```
 
 `core` ne déclare volontairement pas de cible Android : il ne contient aucune API Android, et le
@@ -77,12 +78,14 @@ résultat est mis en cache sur disque et n'est jamais recalculé.
 ./gradlew -PskipAndroidApp=true :core:jvmTest
 
 # Application Android (nécessite le SDK Android, via Android Studio ou local.properties)
-./gradlew :composeApp:assembleDebug
+./gradlew :androidApp:assembleDebug
 ```
 
-Ouvrir le dossier dans Android Studio (Meerkat ou plus récent) suffit pour lancer l'app sur un
-appareil. `local.properties` doit pointer sur le SDK (`sdk.dir=...`), Android Studio le crée
-automatiquement.
+Le build tourne sur JDK 26 (Gradle 9.7, AGP 9.4). Ouvrir le dossier dans un Android Studio
+compatible AGP 9.4 suffit pour lancer l'app sur un appareil. `local.properties` doit pointer sur le
+SDK (`sdk.dir=...`), Android Studio le crée automatiquement. Sous WSL, le chemin doit être un
+chemin Linux (`/home/.../Android/Sdk`) : un chemin Windows `\\wsl.localhost\...` écrit par un
+Android Studio côté Windows fait échouer Gradle avec « SDK location not found ».
 
 ### iOS
 
@@ -100,7 +103,7 @@ Deux workflows GitHub Actions :
   *Run workflow*) et le publie en artefact du run, téléchargeable pendant 30 jours.
 
 Pour une version signée, ajouter le keystore et son mot de passe en secrets du dépôt, un bloc
-`signingConfigs` dans `composeApp/build.gradle.kts`, puis remplacer `assembleDebug` par
+`signingConfigs` dans `androidApp/build.gradle.kts`, puis remplacer `assembleDebug` par
 `assembleRelease` dans le workflow.
 
 ## Notification matinale
@@ -114,7 +117,4 @@ où l'utilisateur active l'option.
 ## Versions
 
 Les versions des dépendances sont centralisées dans `gradle/libs.versions.toml` : Kotlin 2.3.21,
-Compose Multiplatform 1.12.0, Ktor 3.6.0, AGP 8.13.0. Les versions AndroidX (activity, work,
-datastore) et l'AGP n'ont pas pu être vérifiées depuis l'environnement de développement utilisé
-(le dépôt Maven de Google y était bloqué) : si Gradle se plaint d'une version introuvable, elles se
-corrigent toutes dans ce fichier.
+Compose Multiplatform 1.12.0, Ktor 3.6.0, AGP 9.4.0.
