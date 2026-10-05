@@ -136,6 +136,8 @@ class InterestScoreCalculator(
 
         insights.standoutPerformances
             .sortedByDescending { it.rating }
+            // A player can stand out in several stat groups; name him once, by his best line.
+            .distinctBy { it.playerName to it.teamAbbreviation }
             .take(2)
             .forEach { performance ->
                 add(
