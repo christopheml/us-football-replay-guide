@@ -1,0 +1,5 @@
+# LF everywhere regardless of the machine's core.autocrlf, so `gradlew` keeps running under
+# Linux/WSL; only Windows batch scripts need CRLF.
+* text=auto eol=lf
+*.bat text eol=crlf
+*.jar binary
