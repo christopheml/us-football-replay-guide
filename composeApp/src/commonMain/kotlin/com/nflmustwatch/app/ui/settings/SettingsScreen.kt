@@ -95,7 +95,9 @@ fun SettingsScreen(
                         value = settings.digestThreshold.toString(),
                         position = settings.digestThreshold.toFloat(),
                         range = 30f..90f,
-                        steps = 11,
+                        // Unstepped, so the default can sit on a tier floor that is not a
+                        // multiple of five.
+                        steps = 0,
                         onChange = { viewModel.setThreshold(it.roundToInt()) },
                     )
                 }

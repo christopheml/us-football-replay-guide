@@ -1,5 +1,6 @@
 package com.nflmustwatch.core.data.settings
 
+import com.nflmustwatch.core.model.InterestTier
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -33,7 +34,7 @@ data class UserSettings(
     val digestEnabled: Boolean = true,
     val digestHour: Int = 8,
     /** Minimum interest score for a game to make the morning notification. */
-    val digestThreshold: Int = 60,
+    val digestThreshold: Int = InterestTier.RECOMMENDED_FROM,
     val revealedGameIds: Set<String> = emptySet(),
 ) {
     fun isRevealed(gameId: String): Boolean = !spoilerFree || gameId in revealedGameIds
