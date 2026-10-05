@@ -28,6 +28,7 @@ class InterestScoreCalculatorTest {
         returnTouchdowns = 1,
         longTouchdowns = 2,
         bigPlays = 9,
+        explosivePlays = 14,
         turnovers = 4,
         sacks = 6,
         excitementIndex = 5.4,
@@ -67,6 +68,7 @@ class InterestScoreCalculatorTest {
         returnTouchdowns = 0,
         longTouchdowns = 0,
         bigPlays = 1,
+        explosivePlays = 3,
         turnovers = 1,
         sacks = 2,
         excitementIndex = 0.6,
@@ -82,6 +84,7 @@ class InterestScoreCalculatorTest {
         touchdowns = 9,
         longTouchdowns = 3,
         bigPlays = 8,
+        explosivePlays = 13,
         excitementIndex = 1.1,
         biggestSwing = 0.12,
         bestPasserRating = 128.0,
@@ -122,6 +125,7 @@ class InterestScoreCalculatorTest {
             largestComeback = 60,
             touchdowns = 30,
             bigPlays = 50,
+            explosivePlays = 80,
             sacks = 30,
             turnovers = 20,
             excitementIndex = 99.0,
@@ -152,6 +156,7 @@ class InterestScoreCalculatorTest {
         val complete = thriller.copy(standoutPerformances = emptyList())
         val partial = complete.copy(
             bigPlays = null,
+            explosivePlays = null,
             longTouchdowns = null,
             returnTouchdowns = null,
             sacks = null,
@@ -170,6 +175,18 @@ class InterestScoreCalculatorTest {
     }
 
     @Test
+    fun `a 30 yard play counts double a 20 yard one`() {
+        fun bigPlaysEarned(insights: GameInsights) = calculator.score(insights).breakdown
+            .single { it.criterion == InterestCriterion.BIG_PLAYS }.earned
+        val shortPlays = dud.copy(bigPlays = 0, explosivePlays = 6)
+        val longPlays = dud.copy(bigPlays = 3, explosivePlays = 3)
+        assertEquals(bigPlaysEarned(shortPlays), bigPlaysEarned(longPlays))
+        assertTrue(
+            bigPlaysEarned(longPlays) < bigPlaysEarned(dud.copy(bigPlays = 3, explosivePlays = 6)),
+        )
+    }
+
+    @Test
     fun `highlights include the star performances`() {
         val all = calculator.score(thriller).highlights
         assertTrue(all.any { it.kind == HighlightKind.STAR_PERFORMANCE && it.playerName != null })
@@ -180,6 +197,7 @@ class InterestScoreCalculatorTest {
         val blind = thriller.copy(
             gameId = "blind",
             bigPlays = null,
+            explosivePlays = null,
             longTouchdowns = null,
             returnTouchdowns = null,
             sacks = null,

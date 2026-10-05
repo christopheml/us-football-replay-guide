@@ -43,6 +43,8 @@ data class GameInsights(
     val longTouchdowns: Int? = null,
     /** Scrimmage plays of 30+ yards. */
     val bigPlays: Int? = null,
+    /** Scrimmage plays of 20+ yards, [bigPlays] included. */
+    val explosivePlays: Int? = null,
     val turnovers: Int? = null,
     val sacks: Int? = null,
     /** Sum of absolute win probability swings across the game (ESPN's "excitement index"). */

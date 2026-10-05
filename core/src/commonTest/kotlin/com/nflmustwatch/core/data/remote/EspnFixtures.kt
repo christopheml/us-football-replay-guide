@@ -206,6 +206,8 @@ internal object EspnFixtures {
             "plays": [
               { "type": { "text": "Rush" }, "text": "Kenneth Walker III rush for 32 yards", "statYardage": 32,
                 "scoringPlay": false, "period": { "number": 3 }, "clock": { "displayValue": "11:40" } },
+              { "type": { "text": "Rush" }, "text": "Kenneth Walker III rush for 24 yards", "statYardage": 24,
+                "scoringPlay": false, "period": { "number": 3 }, "clock": { "displayValue": "11:02" } },
               { "type": { "text": "Kickoff" }, "text": "kickoff returned 34 yards", "statYardage": 34,
                 "scoringPlay": false, "period": { "number": 3 }, "clock": { "displayValue": "14:55" } },
               { "type": { "text": "Pass Incompletion" }, "text": "Sam Darnold pass incomplete", "statYardage": 0,

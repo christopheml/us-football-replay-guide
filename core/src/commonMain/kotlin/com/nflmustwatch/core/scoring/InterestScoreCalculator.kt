@@ -68,10 +68,19 @@ class InterestScoreCalculator(private val weights: ScoreWeights = ScoreWeights.D
     }.valueOrNull()
 
     private fun bigPlays(insights: GameInsights): Double? = WeightedAverage().apply {
-        add(0.40, insights.bigPlays?.let { ramp(it, 2, 10) })
-        add(0.35, insights.longTouchdowns?.let { ramp(it, 0, 4) })
-        add(0.25, insights.returnTouchdowns?.let { ramp(it, 0, 2) })
+        // Scales read off the 2026 opening weeks: a game has a handful of 20+ yard plays, rarely a
+        // 40+ yard touchdown and almost never a return touchdown.
+        add(0.65, insights.weightedBigPlays()?.let { ramp(it, 1.0, 8.0) })
+        add(0.20, insights.longTouchdowns?.let { ramp(it, 0, 2) })
+        add(0.15, insights.returnTouchdowns?.let { ramp(it, 0, 1) })
     }.valueOrNull()
+
+    /** A 30+ yard play counts double a 20-29 yard one. */
+    private fun GameInsights.weightedBigPlays(): Double? {
+        val explosive = explosivePlays ?: return null
+        val big = bigPlays ?: return null
+        return 0.5 * (explosive - big) + big
+    }
 
     private fun defense(insights: GameInsights): Double? = WeightedAverage().apply {
         add(0.50, insights.sacks?.let { ramp(it, 2, 9) })
@@ -116,9 +125,9 @@ class InterestScoreCalculator(private val weights: ScoreWeights = ScoreWeights.D
         if (insights.totalPoints >= 55) {
             add(Highlight(HighlightKind.SHOOTOUT, amount = insights.totalPoints))
         }
-        insights.bigPlays?.takeIf {
-            it >= 6
-        }?.let { add(Highlight(HighlightKind.BIG_PLAYS, amount = it)) }
+        if ((insights.weightedBigPlays() ?: 0.0) >= 7.0) {
+            add(Highlight(HighlightKind.BIG_PLAYS, amount = insights.explosivePlays))
+        }
         insights.returnTouchdowns?.takeIf { it >= 1 }
             ?.let { add(Highlight(HighlightKind.RETURN_TOUCHDOWN, amount = it)) }
         insights.turnovers?.takeIf { it >= 4 }

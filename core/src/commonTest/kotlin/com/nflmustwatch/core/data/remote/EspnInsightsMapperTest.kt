@@ -60,6 +60,7 @@ class EspnInsightsMapperTest {
     @Test
     fun `counts scrimmage big plays and ignores punts and kickoffs`() {
         assertEquals(2, insights.bigPlays)
+        assertEquals(3, insights.explosivePlays)
     }
 
     @Test

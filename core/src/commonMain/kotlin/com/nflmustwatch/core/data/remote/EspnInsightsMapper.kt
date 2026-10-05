@@ -56,7 +56,10 @@ internal object EspnInsightsMapper {
                 ?.count { it.isTouchdown() && it.isReturn() },
             longTouchdowns = scoringPlays.takeIf { it.isNotEmpty() }
                 ?.count { it.isTouchdown() && (yardsOf(it.text) ?: 0) >= LONG_TOUCHDOWN_YARDS },
-            bigPlays = plays.takeIf { it.isNotEmpty() }?.count { it.isBigPlay() },
+            bigPlays = plays.takeIf { it.isNotEmpty() }
+                ?.count { it.isScrimmagePlayOf(BIG_PLAY_YARDS) },
+            explosivePlays = plays.takeIf { it.isNotEmpty() }
+                ?.count { it.isScrimmagePlayOf(EXPLOSIVE_PLAY_YARDS) },
             turnovers = teamStats.takeIf { it.isNotEmpty() }
                 ?.sumOf { team -> team.statValue("turnovers")?.toIntOrNull() ?: 0 },
             sacks = teamStats.takeIf { it.isNotEmpty() }?.sumOf { team ->
@@ -167,8 +170,8 @@ internal object EspnInsightsMapper {
         return seconds <= FINAL_MINUTES_SECONDS
     }
 
-    private fun PlayDto.isBigPlay(): Boolean {
-        if (statYardage < BIG_PLAY_YARDS) return false
+    private fun PlayDto.isScrimmagePlayOf(yards: Int): Boolean {
+        if (statYardage < yards) return false
         val label = type?.text?.lowercase() ?: return false
         return NON_SCRIMMAGE_PLAY_KEYWORDS.none { it in label }
     }
@@ -210,6 +213,7 @@ internal object EspnInsightsMapper {
 
     private const val LONG_TOUCHDOWN_YARDS = 40
     private const val BIG_PLAY_YARDS = 30
+    private const val EXPLOSIVE_PLAY_YARDS = 20
     private const val FINAL_MINUTES_SECONDS = 120
     private const val MIN_WIN_PROBABILITY_SAMPLES = 5
 }

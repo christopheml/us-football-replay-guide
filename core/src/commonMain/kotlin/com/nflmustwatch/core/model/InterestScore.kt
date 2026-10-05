@@ -19,11 +19,11 @@ enum class InterestTier {
         /**
          * Band floors, read off the observed spread rather than off the 0-100 range: no single
          * game maxes out every criterion at once, so in practice even a classic lands in the
-         * fifties. Measured over the 2026 opening weeks and the 2025 playoffs.
+         * sixties. Measured over weeks 1-3 of the 2026 regular season.
          */
-        const val MUST_WATCH_FROM = 47
-        const val RECOMMENDED_FROM = 38
-        const val DECENT_FROM = 27
+        const val MUST_WATCH_FROM = 55
+        const val RECOMMENDED_FROM = 42
+        const val DECENT_FROM = 32
 
         fun of(value: Int): InterestTier = when {
             value >= MUST_WATCH_FROM -> MUST_WATCH
