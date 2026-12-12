@@ -5,10 +5,13 @@ import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
+import io.ktor.utils.io.ByteReadChannel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 
 class KtorBytesFetcherTest {
@@ -44,7 +47,7 @@ class KtorBytesFetcherTest {
     }
 
     @Test
-    fun `rejects non http urls without touching network`() = runTest {
+    fun `rejects non-https schemes, credentials, and disallowed hosts without network`() = runTest {
         var calls = 0
         val engine = MockEngine {
             calls++
@@ -53,21 +56,110 @@ class KtorBytesFetcherTest {
         val fetcher = KtorBytesFetcher(createAssetHttpClient(engine))
         assertNull(fetcher.fetch(""))
         assertNull(fetcher.fetch("file:///etc/passwd"))
+        assertNull(fetcher.fetch("http://a.espncdn.com/i/teamlogos/nfl/500/sea.png"))
+        assertNull(fetcher.fetch("https://user:pass@a.espncdn.com/sea.png"))
+        assertNull(fetcher.fetch("https://evil.example.com/sea.png"))
+        assertNull(fetcher.fetch("https://notespncdn.com/sea.png"))
+        assertNull(fetcher.fetch("https://127.0.0.1/sea.png"))
         assertEquals(0, calls)
     }
 
     @Test
-    fun `rejects empty and oversized payloads`() = runTest {
+    fun `enforces streaming size cap at exact boundary and above maxBytes`() = runTest {
+        val exact = ByteArray(16) { it.toByte() }
+        val over = ByteArray(17) { it.toByte() }
         val engine = MockEngine { request ->
-            val body = if (request.url.toString().endsWith("empty.png")) {
-                ByteArray(0)
-            } else {
-                ByteArray(32) { 1 }
+            val bytes = when {
+                request.url.encodedPath.endsWith("empty.png") -> ByteArray(0)
+                request.url.encodedPath.endsWith("exact.png") -> exact
+                else -> over
             }
-            respond(content = body, status = HttpStatusCode.OK)
+            // Stream via ByteReadChannel without Content-Length to exercise chunked bounding.
+            respond(
+                content = ByteReadChannel(bytes),
+                status = HttpStatusCode.OK,
+                headers = headersOf(HttpHeaders.ContentType, "image/png"),
+            )
         }
         val fetcher = KtorBytesFetcher(createAssetHttpClient(engine), maxBytes = 16)
         assertNull(fetcher.fetch("https://a.espncdn.com/empty.png"))
-        assertNull(fetcher.fetch("https://a.espncdn.com/huge.png"))
+        assertContentEquals(exact, fetcher.fetch("https://a.espncdn.com/exact.png"))
+        assertNull(fetcher.fetch("https://a.espncdn.com/over.png"))
+    }
+
+    @Test
+    fun `follows redirects to allowed https hosts up to hop limit`() = runTest {
+        val expected = byteArrayOf(1, 2, 3, 4)
+        val engine = MockEngine { request ->
+            when (request.url.toString()) {
+                "https://a.espncdn.com/step1.png" -> respond(
+                    content = "",
+                    status = HttpStatusCode.Found,
+                    headers = headersOf(HttpHeaders.Location, "https://b.espncdn.com/step2.png"),
+                )
+
+                "https://b.espncdn.com/step2.png" -> respond(
+                    content = "",
+                    status = HttpStatusCode.MovedPermanently,
+                    headers = headersOf(HttpHeaders.Location, "/final.png"),
+                )
+
+                "https://b.espncdn.com/final.png" -> respond(
+                    content = expected,
+                    status = HttpStatusCode.OK,
+                )
+
+                else -> respond(content = "", status = HttpStatusCode.NotFound)
+            }
+        }
+        val fetcher = KtorBytesFetcher(createAssetHttpClient(engine))
+        assertContentEquals(expected, fetcher.fetch("https://a.espncdn.com/step1.png"))
+    }
+
+    @Test
+    fun `blocks redirects to disallowed hosts, cleartext http, or exceeding max hops`() = runTest {
+        var evilCalls = 0
+        val engine = MockEngine { request ->
+            when (request.url.toString()) {
+                "https://a.espncdn.com/to-evil.png" -> respond(
+                    content = "",
+                    status = HttpStatusCode.Found,
+                    headers = headersOf(HttpHeaders.Location, "https://evil.example.com/logo.png"),
+                )
+
+                "https://a.espncdn.com/to-http.png" -> respond(
+                    content = "",
+                    status = HttpStatusCode.Found,
+                    headers = headersOf(HttpHeaders.Location, "http://a.espncdn.com/logo.png"),
+                )
+
+                "https://a.espncdn.com/loop.png" -> respond(
+                    content = "",
+                    status = HttpStatusCode.Found,
+                    headers = headersOf(HttpHeaders.Location, "https://a.espncdn.com/loop.png"),
+                )
+
+                else -> {
+                    evilCalls++
+                    respond(content = byteArrayOf(9), status = HttpStatusCode.OK)
+                }
+            }
+        }
+        val fetcher = KtorBytesFetcher(createAssetHttpClient(engine), maxRedirects = 3)
+        assertNull(fetcher.fetch("https://a.espncdn.com/to-evil.png"))
+        assertNull(fetcher.fetch("https://a.espncdn.com/to-http.png"))
+        assertNull(fetcher.fetch("https://a.espncdn.com/loop.png"))
+        assertEquals(0, evilCalls)
+    }
+
+    @Test
+    fun `propagates CancellationException`() = runTest {
+        val engine = MockEngine {
+            throw CancellationException("cancelled")
+        }
+        val fetcher = KtorBytesFetcher(createAssetHttpClient(engine))
+        assertFailsWith<CancellationException> {
+            fetcher.fetch("https://a.espncdn.com/sea.png")
+        }
     }
 }
