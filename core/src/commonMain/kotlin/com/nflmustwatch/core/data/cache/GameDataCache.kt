@@ -3,7 +3,6 @@ package com.nflmustwatch.core.data.cache
 import com.nflmustwatch.core.model.ActionScore
 import com.nflmustwatch.core.model.Game
 import com.nflmustwatch.core.model.GameInsights
-import com.nflmustwatch.core.model.InterestScore
 import com.nflmustwatch.core.model.SeasonWeek
 import kotlinx.serialization.Serializable
 import kotlin.time.Instant
@@ -23,12 +22,7 @@ interface GameDataCache {
 
     suspend fun rating(gameId: String): CachedRating?
 
-    suspend fun putRating(
-        gameId: String,
-        score: InterestScore,
-        insights: GameInsights,
-        actionScore: ActionScore? = null,
-    )
+    suspend fun putRating(gameId: String, actionScore: ActionScore, insights: GameInsights)
 
     suspend fun allRatings(): Map<String, CachedRating>
 
@@ -39,8 +33,4 @@ interface GameDataCache {
 data class CachedSchedule(val games: List<Game>, val fetchedAt: Instant)
 
 @Serializable
-data class CachedRating(
-    val score: InterestScore,
-    val insights: GameInsights,
-    val actionScore: ActionScore? = null,
-)
+data class CachedRating(val actionScore: ActionScore, val insights: GameInsights)

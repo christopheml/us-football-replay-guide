@@ -3,7 +3,6 @@ package com.nflmustwatch.core.data
 import com.nflmustwatch.core.model.ActionScore
 import com.nflmustwatch.core.model.Game
 import com.nflmustwatch.core.model.GameInsights
-import com.nflmustwatch.core.model.InterestScore
 import com.nflmustwatch.core.model.SeasonWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -14,7 +13,7 @@ interface GameRepository {
     /** The week ESPN is currently showing, falling back to a local estimate when offline. */
     suspend fun currentWeek(): SeasonWeek
 
-    /** All games of [week], without ratings. Served from cache unless [refresh] is true. */
+    /** All games of [week], with cached ratings attached. Served from cache unless [refresh] is true. */
     suspend fun schedule(week: SeasonWeek, refresh: Boolean = false): Result<List<Game>>
 
     /** Rates one finished game, using the cached rating when there is one. */
@@ -31,9 +30,4 @@ interface GameRepository {
     suspend fun ratedGamesOn(date: LocalDate, timeZone: TimeZone): Result<List<Game>>
 }
 
-data class RatedGame(
-    val gameId: String,
-    val score: InterestScore,
-    val insights: GameInsights,
-    val actionScore: ActionScore? = null,
-)
+data class RatedGame(val gameId: String, val actionScore: ActionScore, val insights: GameInsights)

@@ -5,7 +5,6 @@ import androidx.lifecycle.viewModelScope
 import com.nflmustwatch.app.platform.syncDigestSchedule
 import com.nflmustwatch.core.data.settings.ActionDigestMinimum
 import com.nflmustwatch.core.data.settings.AppPreferences
-import com.nflmustwatch.core.data.settings.ScoringMode
 import com.nflmustwatch.core.data.settings.UserSettings
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -29,13 +28,9 @@ class SettingsViewModel(private val preferences: AppPreferences) : ViewModel() {
 
     fun setSpoilerFree(enabled: Boolean) = update { preferences.setSpoilerFree(enabled) }
 
-    fun setScoringMode(mode: ScoringMode) = update { preferences.setScoringMode(mode) }
-
     fun setDigestEnabled(enabled: Boolean) = update { preferences.setDigestEnabled(enabled) }
 
     fun setDigestHour(hour: Int) = update { preferences.setDigestHour(hour) }
-
-    fun setThreshold(threshold: Int) = update { preferences.setDigestThreshold(threshold) }
 
     fun setActionDigestMinimum(minimum: ActionDigestMinimum) =
         update { preferences.setActionDigestMinimum(minimum) }

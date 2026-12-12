@@ -112,13 +112,13 @@ class DefaultGameRepositoryTest {
         val rated = repository.rating(game).getOrThrow()
         val again = repository.rating(game).getOrThrow()
 
-        assertEquals(rated.score, again.score)
+        assertEquals(rated.actionScore, again.actionScore)
         assertEquals(
             1,
             backend.summaryCalls,
             "a final score never changes, so neither does its rating",
         )
-        assertTrue(rated.score.value in 1..100)
+        assertTrue(rated.actionScore.value > 0.0)
         assertEquals(5, rated.insights.touchdowns)
     }
 
@@ -143,8 +143,8 @@ class DefaultGameRepositoryTest {
         val games = repository.ratedGamesOn(LocalDate(2025, 9, 21), newYork).getOrThrow()
 
         assertEquals(1, games.size)
-        val interest = assertNotNull(games.single().interest)
-        assertTrue(interest.value > 0)
+        val actionScore = assertNotNull(games.single().actionScore)
+        assertTrue(actionScore.value > 0.0)
     }
 
     @Test

@@ -17,19 +17,12 @@ class InMemoryAppPreferences(initial: UserSettings = UserSettings()) : AppPrefer
         it.copy(spoilerFree = enabled)
     }
 
-    override suspend fun setScoringMode(mode: ScoringMode) = state.update {
-        it.copy(scoringMode = mode)
-    }
-
     override suspend fun setDigestEnabled(enabled: Boolean) = state.update {
         it.copy(digestEnabled = enabled)
     }
 
     override suspend fun setDigestHour(hour: Int) =
         state.update { it.copy(digestHour = hour.coerceIn(0, 23)) }
-
-    override suspend fun setDigestThreshold(threshold: Int) =
-        state.update { it.copy(digestThreshold = threshold.coerceIn(0, 100)) }
 
     override suspend fun setActionDigestMinimum(minimum: ActionDigestMinimum) =
         state.update { it.copy(actionDigestMinimum = minimum) }

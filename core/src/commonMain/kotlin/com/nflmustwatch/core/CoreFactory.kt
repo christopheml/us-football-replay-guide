@@ -10,8 +10,8 @@ import com.nflmustwatch.core.data.remote.KtorBytesFetcher
 import com.nflmustwatch.core.data.remote.createAssetHttpClient
 import com.nflmustwatch.core.data.remote.createEspnHttpClient
 import com.nflmustwatch.core.data.remote.platformHttpEngine
-import com.nflmustwatch.core.scoring.InterestScoreCalculator
-import com.nflmustwatch.core.scoring.ScoreWeights
+import com.nflmustwatch.core.scoring.ActionScoreCalculator
+import com.nflmustwatch.core.scoring.ActionScoreConfig
 import kotlin.time.Clock
 
 /**
@@ -22,12 +22,12 @@ object CoreFactory {
 
     fun createGameRepository(
         cache: GameDataCache = InMemoryGameDataCache(),
-        weights: ScoreWeights = ScoreWeights.Default,
+        config: ActionScoreConfig = ActionScoreConfig.Default,
         clock: Clock = Clock.System,
     ): GameRepository = DefaultGameRepository(
         api = EspnApi(createEspnHttpClient(platformHttpEngine())),
         cache = cache,
-        calculator = InterestScoreCalculator(weights),
+        actionCalculator = ActionScoreCalculator(config),
         clock = clock,
     )
 

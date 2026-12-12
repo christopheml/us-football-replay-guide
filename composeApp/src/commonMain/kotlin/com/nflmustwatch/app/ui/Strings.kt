@@ -1,11 +1,8 @@
 package com.nflmustwatch.app.ui
 
 import com.nflmustwatch.core.data.settings.ActionDigestMinimum
-import com.nflmustwatch.core.data.settings.ScoringMode
-import com.nflmustwatch.core.model.InterestCriterion
 import com.nflmustwatch.core.model.SeasonPhase
 import com.nflmustwatch.core.model.SeasonWeek
-import com.nflmustwatch.core.text.Labels
 
 /**
  * The app's own wording; labels shared with other front ends live in `core`'s `Labels`. Nothing
@@ -20,11 +17,10 @@ object Strings {
     const val back = "Retour"
     const val refresh = "Actualiser"
 
-    const val spoilerFreeOn = "Mode sans spoiler"
     const val revealScore = "Voir le score"
     const val hideScore = "Masquer le score"
     const val scoreHidden = "Score masqué"
-    const val rating = "Intérêt"
+    const val rating = "Verdict"
     const val ratingPending = "Calcul en cours…"
     const val notRatedYet = "Pas encore noté"
     const val upcoming = "À venir"
@@ -41,32 +37,20 @@ object Strings {
     const val settingsSpoilerTitle = "Sans spoiler"
     const val settingsSpoilerSubtitle =
         "Masque les scores et les résultats tant que vous ne les demandez pas."
-    const val settingsScoringTitle = "Système de notation"
-    const val settingsScoringSubtitle =
-        "Choisissez entre le scoring par actions (À voir ★ / Highlights) et la note classique /100."
     const val settingsDigestTitle = "Notification du matin"
     const val settingsDigestSubtitle =
         "Un résumé des matchs de la veille qui valent le coup, sans révéler les scores."
     const val settingsDigestHour = "Heure d'envoi"
-    const val settingsThreshold = "Seuil d'intérêt"
-    const val settingsThresholdSubtitle =
-        "Score minimum pour qu'un match apparaisse dans la notification."
     const val settingsActionThreshold = "Palier minimum"
     const val settingsActionThresholdSubtitle =
         "Verdict minimum pour qu'un match apparaisse dans la notification."
-    const val settingsAbout = "Données : ESPN. Les notes sont calculées sur l'appareil."
+    const val settingsAbout = "Données : ESPN. Les verdicts sont calculés sur l'appareil."
 
-    const val breakdownTitle = "Détail de la note"
     const val actionBreakdownTitle = "Détail du scoring"
     const val actionPositivesTitle = "Actions positives"
     const val actionNegativesTitle = "Pénalités"
     const val actionBlowoutCapped = "Plafonné en highlights (match non disputé jusqu'au bout)"
     const val revealedHighlightsTitle = "Faits marquants"
-
-    fun scoringModeLabel(mode: ScoringMode): String = when (mode) {
-        ScoringMode.ACTION -> "Actions (★ / Highlights)"
-        ScoringMode.CLASSIC -> "Classique (/100)"
-    }
 
     fun actionDigestMinimumLabel(minimum: ActionDigestMinimum): String = when (minimum) {
         ActionDigestMinimum.THREE_STARS -> "À voir ★★★"
@@ -77,6 +61,7 @@ object Strings {
 
     fun missingActionSignals(signals: List<String>): String =
         "Données ESPN absentes pour : ${signals.joinToString(", ")}."
+
     const val gameInfoTitle = "Informations"
     const val venueLabel = "Stade"
     const val broadcastLabel = "Diffusion"
@@ -100,12 +85,6 @@ object Strings {
                 else -> "SB"
             }
         }
-    }
-
-    /** Explains the asterisk: which families of stats ESPN never published for this game. */
-    fun partialStats(missing: List<InterestCriterion>): String {
-        val names = missing.joinToString(", ") { Labels.criterion(it).lowercase() }
-        return "* Note calculée sans les statistiques $names, absentes chez ESPN."
     }
 
     fun gamesPlayed(count: Int): String = if (count <=

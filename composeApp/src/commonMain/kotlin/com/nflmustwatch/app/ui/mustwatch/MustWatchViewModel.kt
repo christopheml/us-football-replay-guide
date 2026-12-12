@@ -73,7 +73,7 @@ class MustWatchViewModel(
                 _state.update { state ->
                     val updated = state.games.map { game ->
                         if (game.id == rated.gameId) {
-                            game.copy(interest = rated.score, actionScore = rated.actionScore)
+                            game.copy(actionScore = rated.actionScore)
                         } else {
                             game
                         }

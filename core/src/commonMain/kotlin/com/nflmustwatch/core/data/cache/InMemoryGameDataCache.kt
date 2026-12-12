@@ -3,7 +3,6 @@ package com.nflmustwatch.core.data.cache
 import com.nflmustwatch.core.model.ActionScore
 import com.nflmustwatch.core.model.Game
 import com.nflmustwatch.core.model.GameInsights
-import com.nflmustwatch.core.model.InterestScore
 import com.nflmustwatch.core.model.SeasonWeek
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -28,11 +27,10 @@ class InMemoryGameDataCache : GameDataCache {
 
     override suspend fun putRating(
         gameId: String,
-        score: InterestScore,
+        actionScore: ActionScore,
         insights: GameInsights,
-        actionScore: ActionScore?,
     ) {
-        mutex.withLock { ratings[gameId] = CachedRating(score, insights, actionScore) }
+        mutex.withLock { ratings[gameId] = CachedRating(actionScore, insights) }
     }
 
     override suspend fun allRatings(): Map<String, CachedRating> = mutex.withLock {

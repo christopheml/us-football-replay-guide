@@ -34,7 +34,6 @@ import com.nflmustwatch.app.ui.AppIcons
 import com.nflmustwatch.app.ui.Formatting
 import com.nflmustwatch.app.ui.Strings
 import com.nflmustwatch.core.data.settings.ActionDigestMinimum
-import com.nflmustwatch.core.data.settings.ScoringMode
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -78,27 +77,6 @@ fun SettingsScreen(
             }
 
             SettingCard {
-                Text(Strings.settingsScoringTitle, style = MaterialTheme.typography.titleMedium)
-                Text(
-                    text = Strings.settingsScoringSubtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    listOf(ScoringMode.ACTION, ScoringMode.CLASSIC).forEach { mode ->
-                        FilterChip(
-                            selected = settings.scoringMode == mode,
-                            onClick = { viewModel.setScoringMode(mode) },
-                            label = { Text(Strings.scoringModeLabel(mode)) },
-                        )
-                    }
-                }
-            }
-
-            SettingCard {
                 SwitchRow(
                     title = Strings.settingsDigestTitle,
                     subtitle = Strings.settingsDigestSubtitle,
@@ -115,45 +93,31 @@ fun SettingsScreen(
                         steps = 6,
                         onChange = { viewModel.setDigestHour(it.roundToInt()) },
                     )
-                    when (settings.scoringMode) {
-                        ScoringMode.CLASSIC -> LabelledSlider(
-                            title = Strings.settingsThreshold,
-                            subtitle = Strings.settingsThresholdSubtitle,
-                            value = settings.digestThreshold.toString(),
-                            position = settings.digestThreshold.toFloat(),
-                            range = 30f..90f,
-                            // Unstepped, so the default can sit on a tier floor that is not a
-                            // multiple of five.
-                            steps = 0,
-                            onChange = { viewModel.setThreshold(it.roundToInt()) },
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Text(
+                            text = Strings.settingsActionThreshold,
+                            style = MaterialTheme.typography.bodyLarge,
                         )
-
-                        ScoringMode.ACTION -> Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        Text(
+                            text = Strings.settingsActionThresholdSubtitle,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
-                            Text(
-                                text = Strings.settingsActionThreshold,
-                                style = MaterialTheme.typography.bodyLarge,
-                            )
-                            Text(
-                                text = Strings.settingsActionThresholdSubtitle,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp),
-                            ) {
-                                ActionDigestMinimum.entries.forEach { option ->
-                                    FilterChip(
-                                        selected = settings.actionDigestMinimum == option,
-                                        onClick = { viewModel.setActionDigestMinimum(option) },
-                                        label = {
-                                            Text(Strings.actionDigestMinimumLabel(option))
-                                        },
-                                    )
-                                }
+                            ActionDigestMinimum.entries.forEach { option ->
+                                FilterChip(
+                                    selected = settings.actionDigestMinimum == option,
+                                    onClick = { viewModel.setActionDigestMinimum(option) },
+                                    label = {
+                                        Text(Strings.actionDigestMinimumLabel(option))
+                                    },
+                                )
                             }
                         }
                     }

@@ -19,7 +19,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -36,19 +35,13 @@ import androidx.compose.ui.unit.dp
 import com.nflmustwatch.app.ui.AppIcons
 import com.nflmustwatch.app.ui.Formatting
 import com.nflmustwatch.app.ui.Strings
-import com.nflmustwatch.app.ui.components.HighlightChips
-import com.nflmustwatch.app.ui.components.InterestGauge
 import com.nflmustwatch.app.ui.components.TeamCrest
 import com.nflmustwatch.app.ui.components.VerdictIndicator
-import com.nflmustwatch.app.ui.components.onTierContainerColor
 import com.nflmustwatch.app.ui.components.onVerdictContainerColor
-import com.nflmustwatch.app.ui.components.tierContainerColor
 import com.nflmustwatch.app.ui.components.verdictAccentColor
 import com.nflmustwatch.app.ui.components.verdictContainerColor
-import com.nflmustwatch.core.data.settings.ScoringMode
 import com.nflmustwatch.core.model.ActionScore
 import com.nflmustwatch.core.model.ActionScoreLine
-import com.nflmustwatch.core.model.CriterionScore
 import com.nflmustwatch.core.model.Game
 import com.nflmustwatch.core.model.GameInsights
 import com.nflmustwatch.core.model.Team
@@ -91,21 +84,12 @@ fun GameDetailScreen(
             Header(game = game, revealed = state.revealed)
 
             if (game.isRateable) {
-                when (state.settings.scoringMode) {
-                    ScoringMode.CLASSIC -> RatingCard(
-                        game = game,
-                        loading = state.loading,
-                        revealed = state.revealed,
-                        onToggleReveal = viewModel::toggleReveal,
-                    )
-
-                    ScoringMode.ACTION -> ActionRatingCard(
-                        game = game,
-                        loading = state.loading,
-                        revealed = state.revealed,
-                        onToggleReveal = viewModel::toggleReveal,
-                    )
-                }
+                ActionRatingCard(
+                    game = game,
+                    loading = state.loading,
+                    revealed = state.revealed,
+                    onToggleReveal = viewModel::toggleReveal,
+                )
             }
 
             if (ratingFailed) {
@@ -177,88 +161,6 @@ private fun TeamLine(team: Team, score: Int?, revealed: Boolean, showRecord: Boo
                 MaterialTheme.colorScheme.onSurfaceVariant
             },
         )
-    }
-}
-
-@Composable
-private fun RatingCard(
-    game: Game,
-    loading: Boolean,
-    revealed: Boolean,
-    onToggleReveal: () -> Unit,
-) {
-    val interest = game.interest
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(
-            containerColor = interest?.let { tierContainerColor(it.tier) }
-                ?: MaterialTheme.colorScheme.surfaceContainerLow,
-            contentColor = interest?.let { onTierContainerColor(it.tier) }
-                ?: MaterialTheme.colorScheme.onSurface,
-        ),
-    ) {
-        Column(
-            modifier = Modifier.padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(Strings.rating, style = MaterialTheme.typography.labelLarge)
-                    Text(
-                        text = interest?.let { Labels.tier(it.tier) }
-                            ?: if (loading) Strings.ratingPending else Strings.notRatedYet,
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
-                if (interest != null) {
-                    InterestGauge(
-                        value = interest.value,
-                        tier = interest.tier,
-                        size = 72.dp,
-                        partialStats = interest.hasPartialStats,
-                    )
-                } else if (loading) {
-                    CircularProgressIndicator(modifier = Modifier.size(28.dp), strokeWidth = 3.dp)
-                }
-            }
-
-            // Like the score, the reasons and the breakdown describe how the game unfolded.
-            interest?.highlights?.takeIf { revealed && it.isNotEmpty() }?.let { highlights ->
-                Text(Strings.revealedHighlightsTitle, style = MaterialTheme.typography.titleSmall)
-                HighlightChips(
-                    highlights = highlights,
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
-                    contentColor = MaterialTheme.colorScheme.onSurface,
-                )
-            }
-
-            interest?.breakdown?.takeIf { revealed && it.isNotEmpty() }?.let { breakdown ->
-                Text(Strings.breakdownTitle, style = MaterialTheme.typography.titleSmall)
-                breakdown.forEach { CriterionBar(it) }
-            }
-
-            if (interest?.hasPartialStats == true) {
-                Text(
-                    text = Strings.partialStats(interest.missingCriteria),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-
-            FilledTonalButton(onClick = onToggleReveal) {
-                Icon(
-                    imageVector = if (revealed) AppIcons.EyeOff else AppIcons.Eye,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                )
-                Text(
-                    text = if (revealed) Strings.hideScore else Strings.revealScore,
-                    modifier = Modifier.padding(start = 8.dp),
-                )
-            }
-        }
     }
 }
 
@@ -403,27 +305,6 @@ private fun formatTwoDecimals(value: Double): String {
     val absHundredths = abs(hundredths)
     val frac = (absHundredths % 100).toString().padStart(2, '0')
     return "$sign${absHundredths / 100}.$frac"
-}
-
-@Composable
-private fun CriterionBar(criterion: CriterionScore) {
-    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-        Row(modifier = Modifier.fillMaxWidth()) {
-            Text(
-                text = Labels.criterion(criterion.criterion),
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.weight(1f),
-            )
-            Text(
-                text = "${criterion.earned.toInt()} / ${criterion.max.toInt()}",
-                style = MaterialTheme.typography.bodySmall,
-            )
-        }
-        LinearProgressIndicator(
-            progress = { criterion.ratio },
-            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-        )
-    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)

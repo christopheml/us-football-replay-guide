@@ -32,7 +32,6 @@ import com.nflmustwatch.app.ui.AppIcons
 import com.nflmustwatch.app.ui.Formatting
 import com.nflmustwatch.app.ui.Strings
 import com.nflmustwatch.app.ui.components.GameCard
-import com.nflmustwatch.core.data.settings.ScoringMode
 import com.nflmustwatch.core.model.Game
 import com.nflmustwatch.core.model.SeasonWeek
 
@@ -85,7 +84,6 @@ fun ScheduleScreen(
 
                 else -> GameList(
                     games = state.games,
-                    scoringMode = state.settings.scoringMode,
                     isRevealed = { state.settings.isRevealed(it) },
                     ratingInProgress = state.ratingInProgress,
                     onGameClick = onGameClick,
@@ -99,7 +97,6 @@ fun ScheduleScreen(
 @Composable
 private fun GameList(
     games: List<Game>,
-    scoringMode: ScoringMode,
     isRevealed: (String) -> Boolean,
     ratingInProgress: Boolean,
     onGameClick: (Game) -> Unit,
@@ -132,7 +129,6 @@ private fun GameList(
                     revealed = isRevealed(game.id),
                     ratingInProgress = ratingInProgress,
                     onClick = { onGameClick(game) },
-                    scoringMode = scoringMode,
                 )
             }
         }

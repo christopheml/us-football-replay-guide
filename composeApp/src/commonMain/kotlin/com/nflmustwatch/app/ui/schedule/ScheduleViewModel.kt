@@ -94,10 +94,7 @@ class ScheduleViewModel(
     /** Ratings land one by one, so the list stays usable while the box scores are fetched. */
     private fun rate(games: List<Game>, refresh: Boolean) {
         ratingJob?.cancel()
-        val pending = games.filter {
-            it.isRateable &&
-                (it.interest == null || it.actionScore == null)
-        }
+        val pending = games.filter { it.isRateable && it.actionScore == null }
         if (pending.isEmpty()) return
         _state.update { it.copy(ratingInProgress = true) }
         ratingJob = viewModelScope.launch {
@@ -106,7 +103,7 @@ class ScheduleViewModel(
                     state.copy(
                         games = state.games.map { game ->
                             if (game.id == rated.gameId) {
-                                game.copy(interest = rated.score, actionScore = rated.actionScore)
+                                game.copy(actionScore = rated.actionScore)
                             } else {
                                 game
                             }

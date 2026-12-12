@@ -6,7 +6,6 @@ import com.nflmustwatch.core.data.cache.GameDataCache
 import com.nflmustwatch.core.model.ActionScore
 import com.nflmustwatch.core.model.Game
 import com.nflmustwatch.core.model.GameInsights
-import com.nflmustwatch.core.model.InterestScore
 import com.nflmustwatch.core.model.SeasonWeek
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -60,16 +59,15 @@ class FileGameDataCache(private val file: File) : GameDataCache {
 
     override suspend fun putRating(
         gameId: String,
-        score: InterestScore,
+        actionScore: ActionScore,
         insights: GameInsights,
-        actionScore: ActionScore?,
     ) {
         mutex.withLock {
             val current = load()
             save(
                 current.copy(
                     ratings = current.ratings + (
-                        gameId to CachedRating(score, insights, actionScore)
+                        gameId to CachedRating(actionScore, insights)
                         ),
                 ),
             )

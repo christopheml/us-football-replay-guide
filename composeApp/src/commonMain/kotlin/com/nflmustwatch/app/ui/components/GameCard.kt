@@ -24,17 +24,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nflmustwatch.app.ui.Formatting
 import com.nflmustwatch.app.ui.Strings
-import com.nflmustwatch.core.data.settings.ScoringMode
 import com.nflmustwatch.core.model.Game
 import com.nflmustwatch.core.model.Team
-import com.nflmustwatch.core.text.Labels
 
 /**
  * One game in the season list.
  *
  * The score lives behind [revealed]: while it is false nothing on this card says how the game
- * ended. The rating shows as its value and tier only; the reasons behind it stay on the detail
- * screen.
+ * ended. Only the spoiler-free verdict icon and label are shown; the numeric breakdown stays on
+ * the detail screen after reveal.
  */
 @Composable
 fun GameCard(
@@ -43,7 +41,6 @@ fun GameCard(
     ratingInProgress: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    scoringMode: ScoringMode = ScoringMode.ACTION,
 ) {
     Card(
         modifier = modifier.fillMaxWidth().clickable(onClick = onClick),
@@ -66,7 +63,6 @@ fun GameCard(
                 }
                 RatingSlot(
                     game = game,
-                    scoringMode = scoringMode,
                     ratingInProgress = ratingInProgress,
                 )
             }
@@ -95,17 +91,6 @@ fun GameCard(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-            }
-
-            if (scoringMode == ScoringMode.CLASSIC) {
-                game.interest?.let { interest ->
-                    Text(
-                        text = Labels.tier(interest.tier),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = tierColor(interest.tier),
-                        modifier = Modifier.padding(top = 12.dp),
-                    )
-                }
             }
         }
     }
@@ -141,8 +126,7 @@ private fun TeamRow(team: Team, score: Int?, revealed: Boolean, showRecord: Bool
 }
 
 @Composable
-private fun RatingSlot(game: Game, scoringMode: ScoringMode, ratingInProgress: Boolean) {
-    val interest = game.interest
+private fun RatingSlot(game: Game, ratingInProgress: Boolean) {
     val actionScore = game.actionScore
 
     Box(
@@ -150,15 +134,7 @@ private fun RatingSlot(game: Game, scoringMode: ScoringMode, ratingInProgress: B
         contentAlignment = Alignment.Center,
     ) {
         when {
-            scoringMode == ScoringMode.ACTION && actionScore != null -> VerdictIndicator(
-                verdict = actionScore.verdict,
-            )
-
-            scoringMode == ScoringMode.CLASSIC && interest != null -> InterestGauge(
-                value = interest.value,
-                tier = interest.tier,
-                partialStats = interest.hasPartialStats,
-            )
+            actionScore != null -> VerdictIndicator(verdict = actionScore.verdict)
 
             ratingInProgress && game.isRateable -> CircularProgressIndicator(
                 modifier = Modifier.size(24.dp),
