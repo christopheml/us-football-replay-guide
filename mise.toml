@@ -1,0 +1,59 @@
+[env]
+_.path = ["{{ env.ANDROID_HOME | default(value=env.HOME ~ '/Android/Sdk') }}/platform-tools"]
+
+[tasks.wifi-pair]
+description = "Pair and connect to an Android phone over Wireless Debugging"
+raw = true
+run = """
+#!/usr/bin/env bash
+set -euo pipefail
+
+pair_addr="${1:-}"
+pair_code="${2:-}"
+connect_input="${3:-}"
+
+if [ -z "$pair_addr" ]; then
+  read -rp "Pairing address (IP:PAIR_PORT): " pair_addr
+fi
+
+if [ -z "$pair_code" ]; then
+  read -rp "Pairing code: " pair_code
+fi
+
+adb pair "$pair_addr" "$pair_code"
+
+host="${pair_addr%:*}"
+if [ -z "$connect_input" ]; then
+  read -rp "Connect port or IP:PORT [${host}:]: " connect_input
+fi
+
+if [[ "$connect_input" == *:* ]]; then
+  connect_addr="$connect_input"
+else
+  connect_addr="${host}:${connect_input}"
+fi
+
+adb connect "$connect_addr"
+adb devices
+"""
+
+[tasks.wifi-debug]
+description = "Build, install, and launch the debug Android app on the connected phone"
+raw = true
+run = """
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [ -n "${1:-}" ]; then
+  adb connect "$1"
+fi
+
+devices=$(adb devices | awk 'NR>1 && $2=="device" {print $1}')
+if [ -z "$devices" ]; then
+  echo "No Android device connected. Run 'mise run wifi-pair' or 'mise run wifi-debug <IP:PORT>' first." >&2
+  exit 1
+fi
+
+./gradlew :androidApp:installDebug
+adb shell am start -n com.nflmustwatch.app/com.nflmustwatch.app.MainActivity
+"""
