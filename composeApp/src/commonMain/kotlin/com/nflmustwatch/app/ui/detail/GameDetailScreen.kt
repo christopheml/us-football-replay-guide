@@ -156,7 +156,7 @@ private fun Header(game: Game, revealed: Boolean) {
 @Composable
 private fun TeamLine(team: Team, score: Int?, revealed: Boolean, showRecord: Boolean) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        TeamCrest(team, size = 48.dp)
+        TeamCrest(team, size = 60.dp)
         Column(modifier = Modifier.weight(1f).padding(start = 14.dp)) {
             Text(team.displayName, style = MaterialTheme.typography.titleMedium)
             team.record?.takeIf { showRecord }?.let {

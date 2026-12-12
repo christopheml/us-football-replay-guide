@@ -97,8 +97,8 @@ class TeamLogoLoader(
         /** Holds all 32 NFL franchises plus light/dark variants with room to spare. */
         const val DEFAULT_MAX_MEMORY_ENTRIES = 64
 
-        /** Crisp even at 4x density for the 48.dp detail crest while keeping bitmap RAM low. */
-        const val DEFAULT_MAX_SIZE_PX = 192
+        /** Crisp even at 4x density for the 58.dp detail crest while keeping bitmap RAM low. */
+        const val DEFAULT_MAX_SIZE_PX = 256
     }
 }
 
