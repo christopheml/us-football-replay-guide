@@ -43,13 +43,6 @@ internal class EspnApi(
     /** Scoreboard for whatever ESPN considers the current week; used to locate "today". */
     suspend fun currentScoreboard(): ScoreboardDto = client.get("$baseUrl/scoreboard").body()
 
-    /** Scoreboard for a closed date range, `yyyyMMdd-yyyyMMdd`. */
-    suspend fun scoreboardForDates(range: String): ScoreboardDto =
-        client.get("$baseUrl/scoreboard") {
-            parameter("dates", range)
-            parameter("limit", 100)
-        }.body()
-
     /** Box score, scoring plays, drives and win probability for a single game. */
     suspend fun summary(eventId: String): SummaryDto = client.get("$baseUrl/summary") {
         parameter("event", eventId)

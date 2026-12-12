@@ -6,6 +6,8 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.number
 import kotlinx.datetime.toLocalDateTime
+import kotlin.math.abs
+import kotlin.math.roundToLong
 import kotlin.time.Instant
 
 /**
@@ -22,20 +24,16 @@ object Formatting {
 
     fun dayAndTime(instant: Instant, timeZone: TimeZone = TimeZone.currentSystemDefault()): String {
         val local = instant.toLocalDateTime(timeZone)
-        val day = weekDays[local.date.dayOfWeek.ordinal]
-        return "$day ${local.date.day} ${months[local.date.month.number - 1]} · ${time(
-            instant,
-            timeZone,
-        )}"
+        return "${dayHeader(local.date)} · ${formatTime(local.hour, local.minute)}"
     }
 
     fun time(instant: Instant, timeZone: TimeZone = TimeZone.currentSystemDefault()): String {
         val local = instant.toLocalDateTime(timeZone)
-        return "${local.hour.toString().padStart(
-            2,
-            '0',
-        )}:${local.minute.toString().padStart(2, '0')}"
+        return formatTime(local.hour, local.minute)
     }
+
+    private fun formatTime(hour: Int, minute: Int): String =
+        "${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}"
 
     fun dayHeader(date: LocalDate): String =
         "${weekDays[date.dayOfWeek.ordinal]} ${date.day} ${months[date.month.number - 1]}"
@@ -81,4 +79,21 @@ object Formatting {
     }
 
     fun hourLabel(hour: Int): String = "${hour.toString().padStart(2, '0')}:00"
+
+    /** Formats a finite number with fixed [decimals] places, falling back to zero on non-finite values. */
+    fun decimal(value: Double, decimals: Int = 1): String {
+        require(decimals >= 0) { "decimals must be non-negative" }
+        if (!value.isFinite()) {
+            return if (decimals == 0) "0" else "0.${"0".repeat(decimals)}"
+        }
+        if (decimals == 0) return value.roundToLong().toString()
+        var factor = 1L
+        repeat(decimals) { factor *= 10L }
+        val scaled = (value * factor).roundToLong()
+        val sign = if (scaled < 0L) "-" else ""
+        val absScaled = abs(scaled)
+        val whole = absScaled / factor
+        val frac = (absScaled % factor).toString().padStart(decimals, '0')
+        return "$sign$whole.$frac"
+    }
 }

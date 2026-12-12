@@ -47,8 +47,6 @@ import com.nflmustwatch.core.model.Game
 import com.nflmustwatch.core.model.GameInsights
 import com.nflmustwatch.core.model.Team
 import com.nflmustwatch.core.text.Labels
-import kotlin.math.abs
-import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -276,10 +274,7 @@ private fun ActionBreakdown(score: ActionScore) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(Strings.actionBreakdownTitle, style = MaterialTheme.typography.titleSmall)
         Text(
-            text = "Score : ${formatOneDecimal(score.value)}  " +
-                "(+${formatOneDecimal(score.positivePoints)} · " +
-                "−${formatOneDecimal(score.negativePoints)} · " +
-                "×${formatTwoDecimals(score.suspenseMultiplier)})",
+            text = Strings.actionScoreSummary(score),
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.SemiBold,
         )
@@ -328,54 +323,41 @@ private fun ActionLineRow(line: ActionScoreLine, prefix: String) {
             modifier = Modifier.weight(1f),
         )
         Text(
-            text = "$prefix${formatOneDecimal(line.points)}",
+            text = "$prefix${Formatting.decimal(line.points, 1)}",
             style = MaterialTheme.typography.bodySmall,
             fontWeight = FontWeight.Medium,
         )
     }
 }
 
-private fun formatOneDecimal(value: Double): String {
-    val tenths = (value * 10.0).roundToInt()
-    val sign = if (tenths < 0) "-" else ""
-    val absTenths = abs(tenths)
-    return "$sign${absTenths / 10}.${absTenths % 10}"
-}
-
-private fun formatTwoDecimals(value: Double): String {
-    val hundredths = (value * 100.0).roundToInt()
-    val sign = if (hundredths < 0) "-" else ""
-    val absHundredths = abs(hundredths)
-    val frac = (absHundredths % 100).toString().padStart(2, '0')
-    return "$sign${absHundredths / 100}.$frac"
-}
-
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun StatsCard(insights: GameInsights) {
     val stats = buildList {
-        add("Points" to insights.totalPoints.toString())
-        add("Écart final" to insights.finalMargin.toString())
-        insights.touchdowns?.let { add("Touchdowns" to it.toString()) }
-        insights.bigPlays?.let { add("Actions 30+ yds" to it.toString()) }
-        insights.sacks?.let { add("Sacks" to it.toString()) }
-        insights.turnovers?.let { add("Turnovers" to it.toString()) }
-        insights.passesDefended?.let { add("Passes défendues" to it.toString()) }
-        insights.teamPunts?.let { add("Punts" to it.joinToString(" / ")) }
-        insights.teamPenalties?.let { add("Fautes" to it.joinToString(" / ")) }
-        insights.turnoversOnDowns?.takeIf { it > 0 }?.let { add("Arrêts 4e" to it.toString()) }
+        add(Strings.statPoints to insights.totalPoints.toString())
+        add(Strings.statFinalMargin to insights.finalMargin.toString())
+        insights.touchdowns?.let { add(Strings.statTouchdowns to it.toString()) }
+        insights.bigPlays?.let { add(Strings.statBigPlays to it.toString()) }
+        insights.sacks?.let { add(Strings.statSacks to it.toString()) }
+        insights.turnovers?.let { add(Strings.statTurnovers to it.toString()) }
+        insights.passesDefended?.let { add(Strings.statPassesDefended to it.toString()) }
+        insights.teamPunts?.let { add(Strings.statPunts to it.joinToString(" / ")) }
+        insights.teamPenalties?.let { add(Strings.statPenalties to it.joinToString(" / ")) }
+        insights.turnoversOnDowns?.takeIf { it > 0 }?.let {
+            add(Strings.statFourthDownStops to it.toString())
+        }
         insights.longFourthDownConversions?.takeIf { it > 0 }?.let {
-            add("4e >2y conv." to it.toString())
+            add(Strings.statLongFourthDowns to it.toString())
         }
-        insights.longFieldGoals?.takeIf { it > 0 }?.let { add("FG 50+ yds" to it.toString()) }
-        insights.safeties?.takeIf { it > 0 }?.let { add("Safeties" to it.toString()) }
-        add("Changements de leader" to insights.leadChanges.toString())
-        if (insights.largestComeback >
-            0
-        ) {
-            add("Plus gros retard comblé" to "${insights.largestComeback} pts")
+        insights.longFieldGoals?.takeIf { it > 0 }?.let {
+            add(Strings.statLongFieldGoals to it.toString())
         }
-        insights.bestPasserRating?.let { add("Meilleur passer rating" to it.toString()) }
+        insights.safeties?.takeIf { it > 0 }?.let { add(Strings.statSafeties to it.toString()) }
+        add(Strings.statLeadChanges to insights.leadChanges.toString())
+        if (insights.largestComeback > 0) {
+            add(Strings.statLargestComeback to Strings.pointsUnit(insights.largestComeback))
+        }
+        insights.bestPasserRating?.let { add(Strings.statBestPasserRating to it.toString()) }
     }
 
     Card(

@@ -48,7 +48,8 @@ object Labels {
             2 -> "Tour de division"
             3 -> "Finales de conférence"
             4 -> "Pro Bowl"
-            else -> "Super Bowl"
+            5 -> "Super Bowl"
+            else -> "Playoffs ${week.number}"
         }
     }
 }

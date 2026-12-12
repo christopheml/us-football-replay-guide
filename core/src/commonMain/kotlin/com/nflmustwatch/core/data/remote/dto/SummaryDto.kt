@@ -96,7 +96,6 @@ internal data class ClockDto(val displayValue: String? = null, val value: Double
 @Serializable
 internal data class WinProbabilityDto(
     val homeWinPercentage: Double = 0.0,
-    val tiePercentage: Double = 0.0,
     val secondsLeft: Int = 0,
     @Serializable(with = FlexibleStringSerializer::class) val playId: String? = null,
 )

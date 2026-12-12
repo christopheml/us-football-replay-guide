@@ -21,6 +21,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.nflmustwatch.app.ui.AppIcons
+import com.nflmustwatch.app.ui.Strings
 import com.nflmustwatch.core.model.ActionVerdict
 
 /**
@@ -76,7 +77,7 @@ fun VerdictIndicator(
         if (showLabel) {
             val baseStyle = MaterialTheme.typography.labelSmall
             Text(
-                text = verdictShortLabel(verdict),
+                text = Strings.verdictShort(verdict),
                 style = baseStyle.copy(
                     fontSize = baseStyle.fontSize * 1.2f,
                     lineHeight = baseStyle.lineHeight * 1.2f,
@@ -162,17 +163,6 @@ private fun StarsArc(count: Int, tint: Color) {
             )
         }
     }
-}
-
-private fun verdictShortLabel(verdict: ActionVerdict): String = when (verdict) {
-    ActionVerdict.WATCH_THREE_STARS,
-    ActionVerdict.WATCH_TWO_STARS,
-    ActionVerdict.WATCH_ONE_STAR,
-    -> "À voir"
-
-    ActionVerdict.HIGHLIGHTS_ONLY -> "Highlights"
-
-    ActionVerdict.SKIP -> "À zapper"
 }
 
 @Composable

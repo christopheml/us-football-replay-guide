@@ -1,7 +1,9 @@
 package com.nflmustwatch.app.ui
 
 import com.nflmustwatch.core.data.settings.ActionDigestMinimum
+import com.nflmustwatch.core.model.ActionScore
 import com.nflmustwatch.core.model.ActionSignal
+import com.nflmustwatch.core.model.ActionVerdict
 import com.nflmustwatch.core.model.SeasonPhase
 import com.nflmustwatch.core.model.SeasonWeek
 import com.nflmustwatch.core.text.Labels
@@ -55,6 +57,42 @@ object Strings {
     const val actionBlowoutCapped = "Plafonné en highlights (match non disputé jusqu'au bout)"
     const val revealedHighlightsTitle = "Faits marquants"
 
+    const val statPoints = "Points"
+    const val statFinalMargin = "Écart final"
+    const val statTouchdowns = "Touchdowns"
+    const val statBigPlays = "Actions 30+ yds"
+    const val statSacks = "Sacks"
+    const val statTurnovers = "Turnovers"
+    const val statPassesDefended = "Passes défendues"
+    const val statPunts = "Punts"
+    const val statPenalties = "Fautes"
+    const val statFourthDownStops = "Arrêts 4e"
+    const val statLongFourthDowns = "4e >2y conv."
+    const val statLongFieldGoals = "FG 50+ yds"
+    const val statSafeties = "Safeties"
+    const val statLeadChanges = "Changements de leader"
+    const val statLargestComeback = "Plus gros retard comblé"
+    const val statBestPasserRating = "Meilleur passer rating"
+
+    fun pointsUnit(points: Int): String = "$points pts"
+
+    fun actionScoreSummary(score: ActionScore): String =
+        "Score : ${Formatting.decimal(score.value, 1)}  " +
+            "(+${Formatting.decimal(score.positivePoints, 1)} · " +
+            "−${Formatting.decimal(score.negativePoints, 1)} · " +
+            "×${Formatting.decimal(score.suspenseMultiplier, 2)})"
+
+    fun verdictShort(verdict: ActionVerdict): String = when (verdict) {
+        ActionVerdict.WATCH_THREE_STARS,
+        ActionVerdict.WATCH_TWO_STARS,
+        ActionVerdict.WATCH_ONE_STAR,
+        -> "À voir"
+
+        ActionVerdict.HIGHLIGHTS_ONLY -> "Highlights"
+
+        ActionVerdict.SKIP -> "À zapper"
+    }
+
     fun actionDigestMinimumLabel(minimum: ActionDigestMinimum): String = when (minimum) {
         ActionDigestMinimum.THREE_STARS -> "À voir ★★★"
         ActionDigestMinimum.TWO_STARS -> "À voir ★★+"
@@ -85,7 +123,8 @@ object Strings {
                 2 -> "Div"
                 3 -> "Conf"
                 4 -> "PB"
-                else -> "SB"
+                5 -> "SB"
+                else -> "PO ${week.number}"
             }
         }
     }
@@ -105,4 +144,6 @@ object Strings {
     }
 
     fun digestSummary(games: List<String>): String = games.joinToString(" · ")
+
+    fun digestMoreGames(count: Int): String = if (count <= 1) "+$count autre" else "+$count autres"
 }

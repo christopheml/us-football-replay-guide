@@ -86,7 +86,7 @@ internal val DarkColors = darkColorScheme(
     surfaceContainerHighest = Color(0xFF313631),
 )
 
-/** Colour of a team crest, read from the feed and darkened when it would not pass on a light UI. */
+/** Parses a 6-digit hex team colour from the feed, returning [fallback] when missing or invalid. */
 internal fun teamColor(hex: String?, fallback: Color): Color {
     val cleaned = hex?.trim()?.removePrefix("#")?.takeIf { it.length == 6 } ?: return fallback
     val value = cleaned.toLongOrNull(radix = 16) ?: return fallback

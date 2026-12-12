@@ -1,6 +1,5 @@
 package com.nflmustwatch.core.data.remote.dto
 
-import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -30,7 +29,6 @@ internal data class EventDto(
 @Serializable
 internal data class CompetitionDto(
     val date: String? = null,
-    val neutralSite: Boolean = false,
     val conferenceCompetition: Boolean = false,
     val venue: VenueDto? = null,
     val status: StatusDto? = null,
@@ -60,8 +58,6 @@ internal data class StatusTypeDto(
     val name: String? = null,
     val state: String? = null,
     val completed: Boolean = false,
-    val detail: String? = null,
-    val shortDetail: String? = null,
 )
 
 @Serializable
@@ -97,28 +93,3 @@ internal data class TeamDto(
 
 @Serializable
 internal data class LogoDto(val href: String? = null, val rel: List<String> = emptyList())
-
-@Serializable
-internal data class SeasonWeeksDto(
-    @SerialName("leagues") val leagues: List<LeagueDto> = emptyList(),
-)
-
-@Serializable
-internal data class LeagueDto(val calendar: List<CalendarEntryDto> = emptyList())
-
-@Serializable
-internal data class CalendarEntryDto(
-    val label: String? = null,
-    @Serializable(with = FlexibleStringSerializer::class) val value: String = "",
-    val startDate: String? = null,
-    val endDate: String? = null,
-    val entries: List<CalendarSubEntryDto> = emptyList(),
-)
-
-@Serializable
-internal data class CalendarSubEntryDto(
-    val label: String? = null,
-    @Serializable(with = FlexibleStringSerializer::class) val value: String = "",
-    val startDate: String? = null,
-    val endDate: String? = null,
-)

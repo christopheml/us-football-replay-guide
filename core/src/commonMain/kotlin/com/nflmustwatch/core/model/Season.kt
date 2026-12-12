@@ -27,23 +27,4 @@ data class SeasonWeek(val year: Int, val phase: SeasonPhase, val number: Int) :
         phase != other.phase -> phase.espnSeasonType.compareTo(other.phase.espnSeasonType)
         else -> number.compareTo(other.number)
     }
-
-    /**
-     * Stable, locale independent key. Postseason rounds have names rather than numbers; the UI
-     * layer turns these keys into user facing labels.
-     */
-    val labelKey: String
-        get() = when (phase) {
-            SeasonPhase.PRESEASON -> "preseason.$number"
-
-            SeasonPhase.REGULAR -> "week.$number"
-
-            SeasonPhase.POSTSEASON -> when (number) {
-                1 -> "postseason.wildcard"
-                2 -> "postseason.divisional"
-                3 -> "postseason.conference"
-                4 -> "postseason.probowl"
-                else -> "postseason.superbowl"
-            }
-        }
 }

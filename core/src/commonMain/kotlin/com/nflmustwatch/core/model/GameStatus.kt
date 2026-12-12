@@ -6,8 +6,8 @@ import kotlinx.serialization.Serializable
 enum class GameState { SCHEDULED, IN_PROGRESS, FINAL, POSTPONED }
 
 /**
- * Progress of a game. Deliberately free of any score information so it can always be rendered,
- * even in spoiler-free mode.
+ * Progress of a game. Score-free, though [wentToOvertime] and overtime [period] values (`>= 5`)
+ * imply the game was tied after regulation and must remain hidden until the game is revealed.
  */
 @Serializable
 data class GameStatus(
@@ -18,5 +18,4 @@ data class GameStatus(
     val wentToOvertime: Boolean = false,
 ) {
     val isFinal: Boolean get() = state == GameState.FINAL
-    val isLive: Boolean get() = state == GameState.IN_PROGRESS
 }

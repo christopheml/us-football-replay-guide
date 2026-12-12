@@ -10,8 +10,8 @@ import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.unit.dp
 
 /**
- * The handful of icons the app needs, drawn here rather than pulled from an icon library: it
- * keeps the shared module free of a platform-specific dependency, and there are only six of them.
+ * Small set of hand-drawn vector icons used across the app, keeping the shared module free of a
+ * full material-icons dependency.
  */
 internal object AppIcons {
 

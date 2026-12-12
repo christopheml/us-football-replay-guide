@@ -264,9 +264,14 @@ class ActionScoreCalculator(private val config: ActionScoreConfig = ActionScoreC
 
 internal fun diminishingSum(count: Int, schedule: List<Double>): Double {
     if (count <= 0 || schedule.isEmpty()) return 0.0
+    val head = minOf(count, schedule.size)
     var total = 0.0
-    for (i in 0 until count) {
-        total += schedule[i.coerceAtMost(schedule.lastIndex)]
+    for (i in 0 until head) {
+        total += schedule[i]
+    }
+    val tail = count - head
+    if (tail > 0) {
+        total += tail * schedule.last()
     }
     return total
 }

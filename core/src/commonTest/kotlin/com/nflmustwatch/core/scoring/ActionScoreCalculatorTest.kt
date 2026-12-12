@@ -1,6 +1,5 @@
 package com.nflmustwatch.core.scoring
 
-import com.nflmustwatch.core.model.ActionScore
 import com.nflmustwatch.core.model.ActionVerdict
 import com.nflmustwatch.core.model.GameInsights
 import com.nflmustwatch.core.model.PerformanceCategory
@@ -265,17 +264,6 @@ class ActionScoreCalculatorTest {
             add(0.5, 0.6)
         }
         assertEquals(0.6, avg.valueOrNull())
-
-        val nanScore = ActionScore(
-            value = Double.NaN,
-            verdict = ActionVerdict.SKIP,
-            positivePoints = 0.0,
-            negativePoints = 0.0,
-            suspenseMultiplier = 1.0,
-            isBlowout = false,
-            cappedByBlowout = false,
-        )
-        assertEquals(0, nanScore.roundedValue)
     }
 
     @Test

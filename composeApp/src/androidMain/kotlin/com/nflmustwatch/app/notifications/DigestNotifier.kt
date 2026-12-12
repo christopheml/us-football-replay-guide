@@ -23,6 +23,7 @@ object DigestNotifier {
 
     private const val CHANNEL_ID = "must_watch_digest"
     private const val NOTIFICATION_ID = 2001
+    private const val MAX_INBOX_LINES = 5
 
     fun createChannel(context: Context) {
         val channel = NotificationChannel(
@@ -65,7 +66,13 @@ object DigestNotifier {
             .setContentText(Strings.digestSummary(lines.take(2)))
             .setStyle(
                 NotificationCompat.InboxStyle().also { style ->
-                    lines.take(5).forEach(style::addLine)
+                    if (lines.size <= MAX_INBOX_LINES) {
+                        lines.forEach(style::addLine)
+                    } else {
+                        val visible = MAX_INBOX_LINES - 1
+                        lines.take(visible).forEach(style::addLine)
+                        style.addLine(Strings.digestMoreGames(lines.size - visible))
+                    }
                     style.setSummaryText(Strings.gamesPlayed(digest.allGamesPlayed))
                 },
             )

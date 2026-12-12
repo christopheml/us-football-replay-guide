@@ -48,12 +48,26 @@ if [ -n "${1:-}" ]; then
   adb connect "$1"
 fi
 
-devices=$(adb devices | awk 'NR>1 && $2=="device" {print $1}')
-if [ -z "$devices" ]; then
+mapfile -t devices < <(adb devices | awk 'NR>1 && $2=="device" {print $1}')
+if [ "${#devices[@]}" -eq 0 ]; then
   echo "No Android device connected. Run 'mise run wifi-pair' or 'mise run wifi-debug <IP:PORT>' first." >&2
   exit 1
 fi
 
-./gradlew :androidApp:installDebug
-adb shell am start -n com.nflmustwatch.app/com.nflmustwatch.app.MainActivity
+serial="${ANDROID_SERIAL:-}"
+if [ -n "$serial" ]; then
+  if ! printf '%s\n' "${devices[@]}" | grep -Fxq "$serial"; then
+    echo "ANDROID_SERIAL=$serial is not among connected devices: ${devices[*]}" >&2
+    exit 1
+  fi
+elif [ "${#devices[@]}" -gt 1 ]; then
+  echo "Multiple Android devices connected: ${devices[*]}" >&2
+  echo "Set ANDROID_SERIAL=<serial> and re-run." >&2
+  exit 1
+else
+  serial="${devices[0]}"
+fi
+
+ANDROID_SERIAL="$serial" ./gradlew :androidApp:installDebug
+adb -s "$serial" shell am start -n com.nflmustwatch.app/com.nflmustwatch.app.MainActivity
 """

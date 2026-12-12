@@ -1,7 +1,6 @@
 package com.nflmustwatch.core.model
 
 import kotlinx.serialization.Serializable
-import kotlin.math.roundToInt
 
 /**
  * Spoiler-free verdict for the cumulative action scoring system.
@@ -85,8 +84,6 @@ data class ActionScore(
     val missingSignals: List<ActionSignal> = emptyList(),
 ) {
     val netBeforeSuspense: Double get() = positivePoints - negativePoints
-
-    val roundedValue: Int get() = if (value.isFinite()) value.roundToInt() else 0
 }
 
 /**

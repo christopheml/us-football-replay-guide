@@ -13,6 +13,7 @@ import com.nflmustwatch.core.text.Labels
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
+import java.util.Locale
 import kotlin.math.roundToInt
 import kotlin.system.exitProcess
 
@@ -38,14 +39,14 @@ fun main(args: Array<String>) {
         }
     }
 
-    runBlocking {
+    val exitCode = runBlocking {
         CoreFactory.createGameRepository().use { repository ->
             val current = repository.currentWeek()
             val week = weekNumber?.let { SeasonWeek(current.year, SeasonPhase.REGULAR, it) }
                 ?: current
             val games = repository.schedule(week).getOrElse {
                 System.err.println("Impossible de charger le calendrier : ${it.message}")
-                exitProcess(1)
+                return@use 1
             }
             val rated = mutableMapOf<String, RatedGame>()
             repository.rateWeek(games) { rated[it.gameId] = it }
@@ -70,8 +71,10 @@ fun main(args: Array<String>) {
                         ),
                     )
                 }
+            0
         }
     }
+    if (exitCode != 0) exitProcess(exitCode)
 }
 
 private fun usage(): Nothing {
@@ -98,19 +101,27 @@ private fun actionLine(
 ): String {
     val label = matchup(game, spoilers)
     if (action == null) {
-        return "  %-22s  %-20s  %s".format(status(game), label, kickoff(game))
+        return String.format(Locale.US, "  %-22s  %-20s  %s", status(game), label, kickoff(game))
     }
     if (!spoilers) {
-        return "  %-22s  %s".format(Labels.verdict(action.verdict), label)
+        return String.format(Locale.US, "  %-22s  %s", Labels.verdict(action.verdict), label)
     }
-    val header = "  %5.1f  %-22s  %s".format(action.value, Labels.verdict(action.verdict), label)
+    val header = String.format(
+        Locale.US,
+        "  %5.1f  %-22s  %s",
+        action.value,
+        Labels.verdict(action.verdict),
+        label,
+    )
     return (listOf(header) + actionDetails(action, insights)).joinToString("\n        ")
 }
 
 private fun actionDetails(action: ActionScore, insights: GameInsights?): List<String> {
     val summary = buildString {
         append(
-            "+%.1f  -%.1f  net %.1f  ×%.2f".format(
+            String.format(
+                Locale.US,
+                "+%.1f  -%.1f  net %.1f  ×%.2f",
                 action.positivePoints,
                 action.negativePoints,
                 action.netBeforeSuspense,
@@ -127,10 +138,22 @@ private fun actionDetails(action: ActionScore, insights: GameInsights?): List<St
         }
     }
     val positives = action.positiveLines.joinToString(" · ") {
-        "${it.count} ${Labels.actionSignal(it.signal, it.franchise)} (+%.1f)".format(it.points)
+        String.format(
+            Locale.US,
+            "%d %s (+%.1f)",
+            it.count,
+            Labels.actionSignal(it.signal, it.franchise),
+            it.points,
+        )
     }
     val negatives = action.negativeLines.joinToString(" · ") {
-        "${it.count} ${Labels.actionSignal(it.signal, it.franchise)} (-%.1f)".format(it.points)
+        String.format(
+            Locale.US,
+            "%d %s (-%.1f)",
+            it.count,
+            Labels.actionSignal(it.signal, it.franchise),
+            it.points,
+        )
     }
     return listOf(summary, positives, negatives).filter { it.isNotEmpty() }
 }
@@ -144,7 +167,9 @@ private fun status(game: Game): String = when (game.status.state) {
 
 private fun kickoff(game: Game): String {
     val local = game.kickoff.toLocalDateTime(TimeZone.currentSystemDefault())
-    return "%02d/%02d %02d:%02d".format(
+    return String.format(
+        Locale.US,
+        "%02d/%02d %02d:%02d",
         local.day,
         local.month.ordinal + 1,
         local.hour,
