@@ -47,7 +47,8 @@ Les données viennent de l'API publique d'ESPN, sans clé mais non documentée.
 ./gradlew :androidApp:assembleDebug
 
 # Notes de la semaine en cours dans le terminal, sans spoiler
-# (--args="--spoilers" ajoute les scores et le détail des notes)
+# (--args="--spoilers" ajoute les scores et le détail des notes,
+#  --args="--week 3" affiche une autre semaine de la saison régulière)
 ./gradlew :cli:run
 
 # Formatage du code (ktlint, style IntelliJ IDEA)

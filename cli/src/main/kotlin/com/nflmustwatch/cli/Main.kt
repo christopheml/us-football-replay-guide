@@ -4,33 +4,41 @@ import com.nflmustwatch.core.CoreFactory
 import com.nflmustwatch.core.model.Game
 import com.nflmustwatch.core.model.GameState
 import com.nflmustwatch.core.model.InterestScore
+import com.nflmustwatch.core.model.SeasonPhase
+import com.nflmustwatch.core.model.SeasonWeek
 import com.nflmustwatch.core.text.Labels
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlin.system.exitProcess
 
-private const val USAGE = "Usage : nfl-must-watch [--spoilers]"
+private const val USAGE = "Usage : nfl-must-watch [--week N] [--spoilers]"
 
 /**
- * Prints the current week's games with their rating and tier. `--spoilers` adds the results and the
- * detailed rating: the points per criterion and the reasons behind them.
+ * Prints the current week's games with their rating and tier. `--week N` picks another regular season
+ * week of the current season. `--spoilers` adds the results and the detailed rating: the points per
+ * criterion and the reasons behind them.
  */
 fun main(args: Array<String>) {
-    val spoilers = when {
-        args.isEmpty() -> false
+    var spoilers = false
+    var weekNumber: Int? = null
+    val remaining = args.iterator()
+    while (remaining.hasNext()) {
+        when (remaining.next()) {
+            "--spoilers" -> spoilers = true
 
-        args.toList() == listOf("--spoilers") -> true
+            "--week" ->
+                weekNumber =
+                    remaining.nextOrNull()?.toIntOrNull()?.takeIf { it > 0 } ?: usage()
 
-        else -> {
-            System.err.println(USAGE)
-            exitProcess(2)
+            else -> usage()
         }
     }
 
     runBlocking {
         val repository = CoreFactory.createGameRepository()
-        val week = repository.currentWeek()
+        val current = repository.currentWeek()
+        val week = weekNumber?.let { SeasonWeek(current.year, SeasonPhase.REGULAR, it) } ?: current
         val games = repository.schedule(week).getOrElse {
             System.err.println("Impossible de charger le calendrier : ${it.message}")
             exitProcess(1)
@@ -46,6 +54,13 @@ fun main(args: Array<String>) {
         ).forEach { game -> println(line(game, ratings[game.id], spoilers)) }
     }
 }
+
+private fun usage(): Nothing {
+    System.err.println(USAGE)
+    exitProcess(2)
+}
+
+private fun <T> Iterator<T>.nextOrNull(): T? = if (hasNext()) next() else null
 
 private fun line(game: Game, score: InterestScore?, spoilers: Boolean): String {
     val result = game.result
