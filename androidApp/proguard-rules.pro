@@ -1,5 +1,5 @@
 # WorkManager instantiates ListenableWorker subclasses reflectively.
--keep class com.nflmustwatch.app.notifications.DigestWorker {
+-keep class com.usfootballreplayguide.app.notifications.DigestWorker {
     public <init>(android.content.Context, androidx.work.WorkerParameters);
 }
 
@@ -14,14 +14,14 @@
     kotlinx.serialization.KSerializer serializer(...);
 }
 
--keep,includedescriptorclasses class com.nflmustwatch.**$$serializer { *; }
--keepclassmembers class com.nflmustwatch.** {
+-keep,includedescriptorclasses class com.usfootballreplayguide.**$$serializer { *; }
+-keepclassmembers class com.usfootballreplayguide.** {
     *** Companion;
 }
--keepclasseswithmembers class com.nflmustwatch.** {
+-keepclasseswithmembers class com.usfootballreplayguide.** {
     kotlinx.serialization.KSerializer serializer(...);
 }
--keep class com.nflmustwatch.core.data.remote.dto.FlexibleStringSerializer { *; }
+-keep class com.usfootballreplayguide.core.data.remote.dto.FlexibleStringSerializer { *; }
 
 # Keep Ktor / OkHttp optional platform integrations quiet under R8 full mode.
 -dontwarn io.ktor.**

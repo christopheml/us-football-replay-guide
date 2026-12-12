@@ -1,4 +1,4 @@
-# NFL Must Watch
+# US Football Replay Guide
 
 Application Android (Kotlin + Jetpack Compose) qui répond à une question :
 **est-ce que ce match valait le coup d'être regardé en replay ?** — sans jamais révéler le résultat.
@@ -89,7 +89,7 @@ Sans configuration de signature, `./gradlew :androidApp:assembleRelease` produit
 ```bash
 keytool -genkeypair -v \
   -keystore release.keystore \
-  -alias nfl-must-watch \
+  -alias us-football-replay-guide \
   -keyalg RSA \
   -keysize 2048 \
   -validity 10000
@@ -108,7 +108,7 @@ base64 -i release.keystore | tr -d '\n'
 3. **Configurer les 4 secrets GitHub Actions** dans *Settings → Secrets and variables → Actions* :
    - `ANDROID_KEYSTORE_BASE64` : contenu base64 du fichier keystore
    - `ANDROID_KEYSTORE_PASSWORD` : mot de passe du keystore
-   - `ANDROID_KEY_ALIAS` : alias de la clé (ex. `nfl-must-watch`)
+   - `ANDROID_KEY_ALIAS` : alias de la clé (ex. `us-football-replay-guide`)
    - `ANDROID_KEY_PASSWORD` : mot de passe de la clé (identique à `ANDROID_KEYSTORE_PASSWORD` pour un keystore PKCS12 généré par un `keytool` récent)
 
 4. **Signer localement** en définissant les 4 variables d'environnement (ou propriétés Gradle `-P...`) :
@@ -116,7 +116,7 @@ base64 -i release.keystore | tr -d '\n'
 ```bash
 ANDROID_KEYSTORE_PATH=/chemin/vers/release.keystore \
 ANDROID_KEYSTORE_PASSWORD=... \
-ANDROID_KEY_ALIAS=nfl-must-watch \
+ANDROID_KEY_ALIAS=us-football-replay-guide \
 ANDROID_KEY_PASSWORD=... \
 ./gradlew :androidApp:assembleRelease
 ```

@@ -37,7 +37,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: nfl-must-watch-debug
+          name: us-football-replay-guide-debug
           path: androidApp/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 30
@@ -78,7 +78,7 @@ jobs:
             chmod 600 "$keystore_path"
             echo "keystore_path=$keystore_path" >> "$GITHUB_OUTPUT"
             echo "apk_path=androidApp/build/outputs/apk/release/androidApp-release.apk" >> "$GITHUB_OUTPUT"
-            echo "artifact_name=nfl-must-watch-release" >> "$GITHUB_OUTPUT"
+            echo "artifact_name=us-football-replay-guide-release" >> "$GITHUB_OUTPUT"
           elif [ "$present" -gt 0 ]; then
             echo "::error::Incomplete release signing configuration ($present/4 secrets set). Configure ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, and ANDROID_KEY_PASSWORD."
             exit 1
@@ -89,7 +89,7 @@ jobs:
             echo "::notice::Release signing secrets are not configured; building an unsigned release APK."
             echo "keystore_path=" >> "$GITHUB_OUTPUT"
             echo "apk_path=androidApp/build/outputs/apk/release/androidApp-release-unsigned.apk" >> "$GITHUB_OUTPUT"
-            echo "artifact_name=nfl-must-watch-release-unsigned" >> "$GITHUB_OUTPUT"
+            echo "artifact_name=us-football-replay-guide-release-unsigned" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Assemble release APK
@@ -121,7 +121,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: nfl-must-watch-release
+          name: us-football-replay-guide-release
           path: release-apk
 
       - name: Create or update GitHub Release
@@ -130,12 +130,12 @@ jobs:
           GH_REPO: ${{ github.repository }}
           TAG_NAME: ${{ github.ref_name }}
         run: |
-          release_apk="release-apk/nfl-must-watch-${TAG_NAME}.apk"
+          release_apk="release-apk/us-football-replay-guide-${TAG_NAME}.apk"
           mv release-apk/androidApp-release.apk "$release_apk"
           if gh release view "$TAG_NAME" >/dev/null 2>&1; then
             gh release upload "$TAG_NAME" "$release_apk" --clobber
           else
             gh release create "$TAG_NAME" "$release_apk" \
-              --title "NFL Must Watch $TAG_NAME" \
+              --title "US Football Replay Guide $TAG_NAME" \
               --generate-notes
           fi

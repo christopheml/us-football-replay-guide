@@ -1,4 +1,4 @@
-rootProject.name = "nfl-must-watch"
+rootProject.name = "us-football-replay-guide"
 
 pluginManagement {
     repositories {

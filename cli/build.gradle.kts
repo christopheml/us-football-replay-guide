@@ -18,7 +18,8 @@ kotlin {
 }
 
 application {
-    mainClass.set("com.nflmustwatch.cli.MainKt")
+    applicationName = "us-football-replay-guide"
+    mainClass.set("com.usfootballreplayguide.cli.MainKt")
     // Ktor pulls in the SLF4J API without a logger; silence its "no providers" warning.
     applicationDefaultJvmArgs = listOf("-Dslf4j.internal.verbosity=ERROR")
 }

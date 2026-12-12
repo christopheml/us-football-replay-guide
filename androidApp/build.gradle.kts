@@ -39,11 +39,11 @@ val releaseSigning =
     }
 
 android {
-    namespace = "com.nflmustwatch.app.android"
+    namespace = "com.usfootballreplayguide.app.android"
     compileSdk = libs.versions.androidCompileSdk.get().toInt()
 
     defaultConfig {
-        applicationId = "com.nflmustwatch.app"
+        applicationId = "com.usfootballreplayguide.app"
         minSdk = libs.versions.androidMinSdk.get().toInt()
         targetSdk = libs.versions.androidTargetSdk.get().toInt()
         versionCode = 1

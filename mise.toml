@@ -73,5 +73,5 @@ else
 fi
 
 ANDROID_SERIAL="$serial" ./gradlew :androidApp:installDebug
-adb -s "$serial" shell am start -n com.nflmustwatch.app/com.nflmustwatch.app.MainActivity
+adb -s "$serial" shell am start -n com.usfootballreplayguide.app/com.usfootballreplayguide.app.MainActivity
 """

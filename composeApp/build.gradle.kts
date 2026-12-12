@@ -13,7 +13,7 @@ kotlin {
     // plugins cannot be combined with the Kotlin Multiplatform plugin, so the shared code lives
     // here and `:androidApp` is the thin application shell that packages it.
     androidLibrary {
-        namespace = "com.nflmustwatch.app"
+        namespace = "com.usfootballreplayguide.app"
         compileSdk = libs.versions.androidCompileSdk.get().toInt()
         minSdk = libs.versions.androidMinSdk.get().toInt()
 
