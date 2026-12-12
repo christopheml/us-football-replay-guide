@@ -48,7 +48,7 @@ private object Routes {
 private const val TAB_SCHEDULE = 0
 private const val TAB_MUST_WATCH = 1
 
-/** Entry point shared by Android and iOS. */
+/** Root Compose entry point. */
 @Composable
 fun App(startOnMustWatch: Boolean = false) {
     val logoLoader = if (AppServices.isInstalled) AppServices.graph.logoLoader else null

@@ -27,15 +27,6 @@ kotlin {
         }
     }
 
-    // No `iosX64()`: Compose Multiplatform stopped publishing Intel-simulator artifacts, so the
-    // targets are the device and the Apple-silicon simulator. `:core` still builds all three.
-    listOf(iosArm64(), iosSimulatorArm64()).forEach { target ->
-        target.binaries.framework {
-            baseName = "NflMustWatch"
-            isStatic = true
-        }
-    }
-
     sourceSets {
         commonMain.dependencies {
             implementation(project(":core"))

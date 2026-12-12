@@ -9,7 +9,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlin.time.Instant
 
-/** Default cache: good enough for tests and for iOS until a persistent one is wired in. */
+/** Default in-memory cache, used by tests and the CLI. */
 class InMemoryGameDataCache : GameDataCache {
 
     private val mutex = Mutex()

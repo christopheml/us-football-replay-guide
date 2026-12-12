@@ -4,7 +4,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 
-/** Non-persistent settings, used by tests and as the iOS placeholder. */
+/** Non-persistent settings, used by tests. */
 class InMemoryAppPreferences(initial: UserSettings = UserSettings()) : AppPreferences {
 
     private val state = MutableStateFlow(initial)

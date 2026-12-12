@@ -13,9 +13,6 @@ kotlin {
             jvmTarget.set(JvmTarget.JVM_17)
         }
     }
-    iosX64()
-    iosArm64()
-    iosSimulatorArm64()
 
     // No `androidTarget()` here on purpose: this module is plain Kotlin with no Android API.
     // Android consumers resolve the `jvm` variant through Kotlin's androidJvm <- jvm
@@ -32,9 +29,6 @@ kotlin {
         }
         jvmMain.dependencies {
             implementation(libs.ktor.client.okhttp)
-        }
-        iosMain.dependencies {
-            implementation(libs.ktor.client.darwin)
         }
         commonTest.dependencies {
             implementation(kotlin("test"))

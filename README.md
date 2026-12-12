@@ -30,7 +30,7 @@ que comptée comme un zéro. La note se lit en quatre paliers, de « à ne pas m
 
 ```
 core/        logique partagée, sans API Android : modèle, calcul de la note, données
-composeApp/  interface Compose partagée entre Android et iOS
+composeApp/  interface Jetpack Compose et intégration Android
 androidApp/  coquille d'application Android
 cli/         ligne de commande : les notes de la semaine en cours
 ```
@@ -58,8 +58,6 @@ Les données viennent de l'API publique d'ESPN, sans clé mais non documentée.
 Le build demande un JDK 26 et le SDK Android, référencé par `sdk.dir` dans `local.properties`.
 Sous WSL, ce chemin doit être un chemin Linux : celui qu'écrit un Android Studio côté Windows fait
 échouer Gradle.
-
-Les cibles iOS compilent, mais seule l'app Android est livrée.
 
 ## Intégration continue
 
