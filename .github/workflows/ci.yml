@@ -5,9 +5,12 @@ on:
     branches: ["**"]
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   shared-tests:
-    name: Shared logic (JVM)
+    name: Shared logic & CLI (JVM)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -16,7 +19,20 @@ jobs:
           distribution: temurin
           java-version: "26"
       - uses: gradle/actions/setup-gradle@v4
-      # The Android application module needs the Android SDK; the shared module does not, and it
-      # is where the scoring engine and the ESPN mappers live.
-      - run: ./gradlew -PskipAndroidApp=true :core:jvmTest
+      # The Android application module needs the Android SDK; `:core` and `:cli` do not, and
+      # `:core` is where the scoring engine and the ESPN mappers live.
+      - run: ./gradlew -PskipAndroidApp=true :core:jvmTest :cli:compileKotlin
       - run: ./gradlew -PskipAndroidApp=true spotlessCheck
+
+  android-build:
+    name: Android build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "26"
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+      - run: ./gradlew :androidApp:assembleDebug

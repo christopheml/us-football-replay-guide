@@ -6,6 +6,9 @@ on:
   # Handy to get an installable build out of any branch without merging.
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 concurrency:
   group: build-apk-${{ github.ref }}
   cancel-in-progress: true
