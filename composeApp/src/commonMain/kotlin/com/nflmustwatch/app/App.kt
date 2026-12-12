@@ -22,9 +22,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import com.nflmustwatch.app.data.LocalTeamLogoLoader
 import com.nflmustwatch.app.theme.NflMustWatchTheme
 import com.nflmustwatch.app.ui.AppIcons
@@ -42,7 +44,10 @@ import com.nflmustwatch.core.model.Game
 private object Routes {
     const val HOME = "home"
     const val SETTINGS = "settings"
-    const val GAME = "game"
+    const val GAME_ID_ARG = "gameId"
+    const val GAME = "game/{$GAME_ID_ARG}"
+
+    fun game(gameId: String): String = "game/$gameId"
 }
 
 private const val TAB_SCHEDULE = 0
@@ -59,8 +64,8 @@ fun App(mustWatchTrigger: Int = 0) {
                 color = MaterialTheme.colorScheme.background,
             ) {
                 val navController = rememberNavController()
-                // The game being looked at is passed in memory rather than through the route: it
-                // keeps the detail screen typed, and there is nothing to parse or to get wrong.
+                // In-memory fast path for immediate rendering; process death restores from cache
+                // via the gameId route argument.
                 var selectedGame by remember { mutableStateOf<Game?>(null) }
 
                 LaunchedEffect(mustWatchTrigger) {
@@ -75,9 +80,15 @@ fun App(mustWatchTrigger: Int = 0) {
                             mustWatchTrigger = mustWatchTrigger,
                             onGameClick = { game ->
                                 selectedGame = game
-                                navController.navigate(Routes.GAME)
+                                navController.navigate(Routes.game(game.id)) {
+                                    launchSingleTop = true
+                                }
                             },
-                            onSettingsClick = { navController.navigate(Routes.SETTINGS) },
+                            onSettingsClick = {
+                                navController.navigate(Routes.SETTINGS) {
+                                    launchSingleTop = true
+                                }
+                            },
                         )
                     }
 
@@ -89,19 +100,25 @@ fun App(mustWatchTrigger: Int = 0) {
                         )
                     }
 
-                    composable(Routes.GAME) {
+                    composable(
+                        route = Routes.GAME,
+                        arguments = listOf(
+                            navArgument(Routes.GAME_ID_ARG) { type = NavType.StringType },
+                        ),
+                    ) { backStackEntry ->
                         val graph = AppServices.graph
-                        val game = selectedGame
-                        if (game == null) {
-                            // Only reachable after the process was killed while on this screen.
+                        val gameId = backStackEntry.savedStateHandle.get<String>(Routes.GAME_ID_ARG)
+                        if (gameId.isNullOrBlank()) {
                             LaunchedEffect(Unit) { navController.popBackStack() }
                         } else {
+                            val initialGame = selectedGame?.takeIf { it.id == gameId }
                             GameDetailScreen(
-                                viewModel = viewModel(key = "detail-${game.id}") {
+                                viewModel = viewModel(key = "detail-$gameId") {
                                     GameDetailViewModel(
                                         repository = graph.repository,
                                         preferences = graph.preferences,
-                                        game = game,
+                                        gameId = gameId,
+                                        initialGame = initialGame,
                                     )
                                 },
                                 onBack = { navController.popBackStack() },

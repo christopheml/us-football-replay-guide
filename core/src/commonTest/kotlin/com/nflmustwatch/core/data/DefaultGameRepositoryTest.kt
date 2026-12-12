@@ -152,6 +152,25 @@ class DefaultGameRepositoryTest {
     }
 
     @Test
+    fun `ratedGamesOn fails when every candidate week schedule fails`() = runTest {
+        val backend = Backend().apply { offline = true }
+        val result = repository(backend).ratedGamesOn(LocalDate(2025, 9, 21), newYork)
+        assertTrue(result.isFailure)
+    }
+
+    @Test
+    fun `cachedGame restores a cached game with its cached rating`() = runTest {
+        val backend = Backend()
+        val repository = repository(backend)
+        val game = repository.schedule(week).getOrThrow().first { it.isRateable }
+        val rated = repository.rating(game).getOrThrow()
+
+        val restored = assertNotNull(repository.cachedGame(game.id))
+        assertEquals(game.id, restored.id)
+        assertEquals(rated.actionScore, restored.actionScore)
+    }
+
+    @Test
     fun `asks ESPN which week is current`() = runTest {
         assertEquals(week, repository(Backend()).currentWeek())
     }

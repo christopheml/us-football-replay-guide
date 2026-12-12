@@ -7,6 +7,7 @@ import com.nflmustwatch.core.data.settings.AppPreferences
 import com.nflmustwatch.core.data.settings.UserSettings
 import com.nflmustwatch.core.model.Game
 import com.nflmustwatch.core.model.GameInsights
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -16,21 +17,30 @@ import kotlinx.coroutines.launch
 class GameDetailViewModel(
     private val repository: GameRepository,
     private val preferences: AppPreferences,
-    game: Game,
+    private val gameId: String,
+    initialGame: Game? = null,
 ) : ViewModel() {
 
     data class UiState(
-        val game: Game,
+        val game: Game? = null,
         val insights: GameInsights? = null,
         val loading: Boolean = false,
         val ratingFailed: Boolean = false,
+        val notFound: Boolean = false,
         val settings: UserSettings = UserSettings(),
     ) {
-        val revealed: Boolean get() = settings.isRevealed(game.id)
+        val revealed: Boolean get() = game != null && settings.isRevealed(game.id)
     }
 
-    private val _state = MutableStateFlow(UiState(game = game, loading = game.isRateable))
+    private val _state = MutableStateFlow(
+        UiState(
+            game = initialGame,
+            loading = initialGame?.isRateable ?: true,
+        ),
+    )
     val state: StateFlow<UiState> = _state.asStateFlow()
+
+    private var ratingJob: Job? = null
 
     init {
         viewModelScope.launch {
@@ -38,27 +48,38 @@ class GameDetailViewModel(
                 _state.update { it.copy(settings = settings) }
             }
         }
-        if (game.isRateable) {
-            viewModelScope.launch { loadRating(game) }
+        ratingJob = viewModelScope.launch {
+            val resolved = initialGame ?: repository.cachedGame(gameId)
+            if (resolved == null) {
+                _state.update { it.copy(loading = false, notFound = true) }
+                return@launch
+            }
+            if (initialGame == null) {
+                _state.update { it.copy(game = resolved, loading = resolved.isRateable) }
+            }
+            if (resolved.isRateable) {
+                loadRating(resolved, refresh = false)
+            }
         }
     }
 
     fun toggleReveal() {
-        val gameId = _state.value.game.id
+        val id = _state.value.game?.id ?: return
         viewModelScope.launch {
-            if (preferences.current().isRevealed(gameId)) {
-                preferences.hideAgain(gameId)
+            if (preferences.current().isRevealed(id)) {
+                preferences.hideAgain(id)
             } else {
-                preferences.reveal(gameId)
+                preferences.reveal(id)
             }
         }
     }
 
     fun retry() {
-        val game = _state.value.game
+        val game = _state.value.game ?: return
         if (!game.isRateable) return
+        ratingJob?.cancel()
         _state.update { it.copy(loading = true, ratingFailed = false) }
-        viewModelScope.launch { loadRating(game, refresh = true) }
+        ratingJob = viewModelScope.launch { loadRating(game, refresh = true) }
     }
 
     private suspend fun loadRating(game: Game, refresh: Boolean = false) {
@@ -66,7 +87,7 @@ class GameDetailViewModel(
             onSuccess = { rated ->
                 _state.update {
                     it.copy(
-                        game = it.game.copy(actionScore = rated.actionScore),
+                        game = it.game?.copy(actionScore = rated.actionScore),
                         insights = rated.insights,
                         loading = false,
                         ratingFailed = false,

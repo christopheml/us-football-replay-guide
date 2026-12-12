@@ -60,6 +60,12 @@ class FileGameDataCache(private val file: File) : GameDataCache {
         }
     }
 
+    override suspend fun game(gameId: String): Game? = mutex.withLock {
+        load().schedules.values.firstNotNullOfOrNull { cached ->
+            cached.games.firstOrNull { it.id == gameId }
+        }
+    }
+
     override suspend fun rating(gameId: String): CachedRating? =
         mutex.withLock { load().ratings[gameId] }
 

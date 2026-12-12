@@ -62,6 +62,16 @@ internal class DefaultGameRepository(
         return if (stale != null) Result.success(stale) else fetched
     }
 
+    override suspend fun cachedGame(gameId: String): Game? {
+        val game = cache.game(gameId) ?: return null
+        val cachedRating = cache.rating(gameId)
+        return if (cachedRating != null) {
+            game.copy(actionScore = cachedRating.actionScore)
+        } else {
+            game
+        }
+    }
+
     override suspend fun rating(game: Game, refresh: Boolean): Result<RatedGame> {
         if (!refresh) {
             cache.rating(game.id)?.let {
@@ -108,8 +118,13 @@ internal class DefaultGameRepository(
         val dayEnd = date.plus(1, DateTimeUnit.DAY).atStartOfDayIn(timeZone)
 
         return suspendRunCatching {
-            val games = candidateWeeks
-                .flatMap { schedule(it).getOrElse { emptyList() } }
+            val scheduleResults = candidateWeeks.map { schedule(it) }
+            if (scheduleResults.all { it.isFailure }) {
+                throw scheduleResults.first().exceptionOrNull()
+                    ?: IllegalStateException("Failed to load schedules for $date")
+            }
+            val games = scheduleResults
+                .flatMap { it.getOrElse { emptyList() } }
                 .distinctBy { it.id }
                 .filter { it.kickoff >= dayStart && it.kickoff < dayEnd && it.isRateable }
 

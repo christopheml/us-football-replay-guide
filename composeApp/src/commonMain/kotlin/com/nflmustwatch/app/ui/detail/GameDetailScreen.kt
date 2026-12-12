@@ -25,6 +25,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -60,11 +61,15 @@ fun GameDetailScreen(
     val game = state.game
     val ratingFailed = state.ratingFailed
 
+    LaunchedEffect(state.notFound) {
+        if (state.notFound) onBack()
+    }
+
     Scaffold(
         modifier = modifier,
         topBar = {
             TopAppBar(
-                title = { Text(game.matchup) },
+                title = { Text(game?.matchup ?: "") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(AppIcons.ArrowBack, contentDescription = Strings.back)
@@ -73,6 +78,18 @@ fun GameDetailScreen(
             )
         },
     ) { padding ->
+        if (game == null) {
+            Box(
+                modifier = Modifier.fillMaxSize().padding(padding),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (!state.notFound) {
+                    CircularProgressIndicator()
+                }
+            }
+            return@Scaffold
+        }
+
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -88,17 +105,27 @@ fun GameDetailScreen(
                     game = game,
                     loading = state.loading,
                     revealed = state.revealed,
+                    spoilerFree = state.settings.spoilerFree,
                     onToggleReveal = viewModel::toggleReveal,
                 )
             }
 
             if (ratingFailed) {
-                Text(
-                    text = Strings.loadError,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.error,
-                    textAlign = TextAlign.Center,
-                )
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = Strings.ratingLoadError,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.error,
+                        textAlign = TextAlign.Center,
+                    )
+                    FilledTonalButton(onClick = viewModel::retry) {
+                        Text(Strings.retry)
+                    }
+                }
             }
 
             state.insights?.takeIf { state.revealed }?.let { StatsCard(it) }
@@ -125,8 +152,8 @@ private fun Header(game: Game, revealed: Boolean) {
         ) {
             // As on the list, the season record is part of what a reveal unlocks.
             val showRecord = revealed || !game.status.isFinal
-            TeamLine(game.away, game.result?.awayScore, revealed, showRecord)
-            TeamLine(game.home, game.result?.homeScore, revealed, showRecord)
+            TeamLine(game.away, game.result?.awayScore, game.status.isFinal, revealed, showRecord)
+            TeamLine(game.home, game.result?.homeScore, game.status.isFinal, revealed, showRecord)
             Text(
                 text = Formatting.dayAndTime(game.kickoff) + " · " +
                     Formatting.statusLabel(game, revealed = revealed),
@@ -138,7 +165,13 @@ private fun Header(game: Game, revealed: Boolean) {
 }
 
 @Composable
-private fun TeamLine(team: Team, score: Int?, revealed: Boolean, showRecord: Boolean) {
+private fun TeamLine(
+    team: Team,
+    score: Int?,
+    isFinal: Boolean,
+    revealed: Boolean,
+    showRecord: Boolean,
+) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         TeamCrest(team, size = 60.dp)
         Column(modifier = Modifier.weight(1f).padding(start = 14.dp)) {
@@ -151,16 +184,23 @@ private fun TeamLine(team: Team, score: Int?, revealed: Boolean, showRecord: Boo
                 )
             }
         }
-        Text(
-            text = if (revealed && score != null) score.toString() else "•••",
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Bold,
-            color = if (revealed) {
-                MaterialTheme.colorScheme.onSurface
-            } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
-            },
-        )
+        val scoreText = when {
+            revealed && score != null -> score.toString()
+            !revealed && (isFinal || score != null) -> "•••"
+            else -> null
+        }
+        if (scoreText != null) {
+            Text(
+                text = scoreText,
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold,
+                color = if (revealed) {
+                    MaterialTheme.colorScheme.onSurface
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+            )
+        }
     }
 }
 
@@ -169,6 +209,7 @@ private fun ActionRatingCard(
     game: Game,
     loading: Boolean,
     revealed: Boolean,
+    spoilerFree: Boolean,
     onToggleReveal: () -> Unit,
 ) {
     val actionScore = game.actionScore
@@ -213,16 +254,18 @@ private fun ActionRatingCard(
                 ActionBreakdown(actionScore)
             }
 
-            FilledTonalButton(onClick = onToggleReveal) {
-                Icon(
-                    imageVector = if (revealed) AppIcons.EyeOff else AppIcons.Eye,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                )
-                Text(
-                    text = if (revealed) Strings.hideScore else Strings.revealScore,
-                    modifier = Modifier.padding(start = 8.dp),
-                )
+            if (spoilerFree) {
+                FilledTonalButton(onClick = onToggleReveal) {
+                    Icon(
+                        imageVector = if (revealed) AppIcons.EyeOff else AppIcons.Eye,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Text(
+                        text = if (revealed) Strings.hideScore else Strings.revealScore,
+                        modifier = Modifier.padding(start = 8.dp),
+                    )
+                }
             }
         }
     }

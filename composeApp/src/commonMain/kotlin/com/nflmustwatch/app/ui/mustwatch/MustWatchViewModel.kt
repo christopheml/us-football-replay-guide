@@ -8,6 +8,7 @@ import com.nflmustwatch.core.data.settings.UserSettings
 import com.nflmustwatch.core.model.Game
 import com.nflmustwatch.core.model.SeasonPhase
 import com.nflmustwatch.core.model.SeasonWeek
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -36,6 +37,8 @@ class MustWatchViewModel(
     private val _state = MutableStateFlow(UiState())
     val state: StateFlow<UiState> = _state.asStateFlow()
 
+    private var loadJob: Job? = null
+
     init {
         viewModelScope.launch {
             preferences.settings.collect { settings ->
@@ -48,20 +51,27 @@ class MustWatchViewModel(
     fun refresh() = load(refresh = true)
 
     private fun load(refresh: Boolean) {
-        viewModelScope.launch {
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
             _state.update { it.copy(loading = true, failed = false) }
             val current = repository.currentWeek()
             val weeks = listOfNotNull(current, current.previous())
             val since = clock.now() - LOOKBACK
 
-            val games = weeks
-                .mapNotNull { repository.schedule(it, refresh).getOrNull() }
+            val results = weeks.map { repository.schedule(it, refresh) }
+            if (results.all { it.isFailure }) {
+                _state.update { it.copy(loading = false, failed = true) }
+                return@launch
+            }
+
+            val games = results
+                .mapNotNull { it.getOrNull() }
                 .flatten()
                 .distinctBy { it.id }
                 .filter { it.isRateable && it.kickoff >= since }
 
             if (games.isEmpty()) {
-                _state.update { it.copy(games = emptyList(), loading = false) }
+                _state.update { it.copy(games = emptyList(), loading = false, failed = false) }
                 return@launch
             }
 
@@ -69,7 +79,7 @@ class MustWatchViewModel(
 
             // Stay in the loading state until every rating has landed, otherwise the screen
             // flashes "nothing to watch" while the box scores are still being fetched.
-            repository.rateWeek(games, refresh = false) { rated ->
+            repository.rateWeek(games, refresh = refresh) { rated ->
                 _state.update { state ->
                     val updated = state.games.map { game ->
                         if (game.id == rated.gameId) {

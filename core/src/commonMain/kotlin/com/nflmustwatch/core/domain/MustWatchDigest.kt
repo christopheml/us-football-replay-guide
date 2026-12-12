@@ -23,45 +23,48 @@ class MustWatchDigest(
     private val clock: Clock = Clock.System,
 ) {
 
-    suspend fun forYesterday(timeZone: TimeZone = TimeZone.currentSystemDefault()): Digest {
+    suspend fun forYesterday(
+        timeZone: TimeZone = TimeZone.currentSystemDefault(),
+    ): Result<Digest> {
         val today = clock.now().toLocalDateTime(timeZone).date
         val yesterday = today.minus(1, DateTimeUnit.DAY)
-        return forDate(yesterday, timeZone).copy(generatedOn = today)
+        return forDate(yesterday, timeZone).map { it.copy(generatedOn = today) }
     }
 
     suspend fun forDate(
         date: LocalDate,
         timeZone: TimeZone = TimeZone.currentSystemDefault(),
-    ): Digest {
+    ): Result<Digest> {
         val settings = preferences.current()
-        val games = repository.ratedGamesOn(date, timeZone).getOrElse { emptyList() }
-        val picks = games
-            .filter { game ->
-                game.actionScore?.verdict?.let {
-                    settings.actionDigestMinimum.matches(it)
-                } == true
-            }
-            .sortedWith(
-                compareBy<Game> { it.actionScore?.verdict?.ordinal ?: Int.MAX_VALUE }
-                    .thenByDescending { game ->
-                        if (game.actionScore?.verdict?.isFullWatch == true) {
-                            game.actionScore.value
-                        } else {
-                            0.0
+        return repository.ratedGamesOn(date, timeZone).map { games ->
+            val picks = games
+                .filter { game ->
+                    game.actionScore?.verdict?.let {
+                        settings.actionDigestMinimum.matches(it)
+                    } == true
+                }
+                .sortedWith(
+                    compareBy<Game> { it.actionScore?.verdict?.ordinal ?: Int.MAX_VALUE }
+                        .thenByDescending { game ->
+                            if (game.actionScore?.verdict?.isFullWatch == true) {
+                                game.actionScore.value
+                            } else {
+                                0.0
+                            }
                         }
-                    }
-                    .thenByDescending { it.kickoff },
+                        .thenByDescending { it.kickoff },
+                )
+                .mapNotNull { game ->
+                    val verdict = game.actionScore?.verdict ?: return@mapNotNull null
+                    Entry(gameId = game.id, matchup = game.matchup, verdict = verdict)
+                }
+            Digest(
+                date = date,
+                generatedOn = date,
+                games = picks,
+                allGamesPlayed = games.size,
             )
-            .mapNotNull { game ->
-                val verdict = game.actionScore?.verdict ?: return@mapNotNull null
-                Entry(gameId = game.id, matchup = game.matchup, verdict = verdict)
-            }
-        return Digest(
-            date = date,
-            generatedOn = date,
-            games = picks,
-            allGamesPlayed = games.size,
-        )
+        }
     }
 
     /** Spoiler-free projection of a rated game for notifications and summaries. */

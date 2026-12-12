@@ -29,7 +29,10 @@ class MustWatchDigestTest {
     private val timeZone = TimeZone.of("America/New_York")
     private val week = SeasonWeek(2025, SeasonPhase.REGULAR, 3)
 
-    private class FakeRepository(private val games: List<Game>) : GameRepository {
+    private class FakeRepository(
+        private val games: List<Game>,
+        private val failure: Throwable? = null,
+    ) : GameRepository {
         var requestedDate: LocalDate? = null
         override suspend fun currentWeek() = SeasonWeek(2025, SeasonPhase.REGULAR, 3)
         override suspend fun schedule(week: SeasonWeek, refresh: Boolean) = Result.success(games)
@@ -42,7 +45,7 @@ class MustWatchDigestTest {
         ) = Unit
         override suspend fun ratedGamesOn(date: LocalDate, timeZone: TimeZone): Result<List<Game>> {
             requestedDate = date
-            return Result.success(games)
+            return failure?.let { Result.failure(it) } ?: Result.success(games)
         }
     }
 
@@ -101,7 +104,7 @@ class MustWatchDigestTest {
             preferences = InMemoryAppPreferences(
                 UserSettings(actionDigestMinimum = ActionDigestMinimum.ONE_STAR),
             ),
-        ).forDate(LocalDate(2025, 9, 21), timeZone)
+        ).forDate(LocalDate(2025, 9, 21), timeZone).getOrThrow()
 
         assertEquals(listOf("2", "3"), watchOnly.games.map { it.gameId })
         assertEquals("KC @ BUF", watchOnly.best?.matchup)
@@ -113,7 +116,7 @@ class MustWatchDigestTest {
             preferences = InMemoryAppPreferences(
                 UserSettings(actionDigestMinimum = ActionDigestMinimum.HIGHLIGHTS),
             ),
-        ).forDate(LocalDate(2025, 9, 21), timeZone)
+        ).forDate(LocalDate(2025, 9, 21), timeZone).getOrThrow()
 
         assertEquals(listOf("2", "3", "1"), withHighlights.games.map { it.gameId })
     }
@@ -125,7 +128,7 @@ class MustWatchDigestTest {
             preferences = InMemoryAppPreferences(
                 UserSettings(actionDigestMinimum = ActionDigestMinimum.HIGHLIGHTS),
             ),
-        ).forDate(LocalDate(2025, 9, 21), timeZone)
+        ).forDate(LocalDate(2025, 9, 21), timeZone).getOrThrow()
 
         assertEquals(
             listOf(
@@ -146,7 +149,7 @@ class MustWatchDigestTest {
             preferences = InMemoryAppPreferences(
                 UserSettings(actionDigestMinimum = ActionDigestMinimum.ONE_STAR),
             ),
-        ).forDate(LocalDate(2025, 9, 21), timeZone)
+        ).forDate(LocalDate(2025, 9, 21), timeZone).getOrThrow()
 
         assertTrue(digest.isEmpty)
         assertNull(digest.best)
@@ -159,7 +162,9 @@ class MustWatchDigestTest {
             override fun now(): Instant = Instant.parse("2025-09-22T12:30:00Z")
         }
 
-        MustWatchDigest(repository, InMemoryAppPreferences(), clock).forYesterday(timeZone)
+        MustWatchDigest(repository, InMemoryAppPreferences(), clock)
+            .forYesterday(timeZone)
+            .getOrThrow()
 
         assertEquals(LocalDate(2025, 9, 21), repository.requestedDate)
     }
@@ -175,8 +180,18 @@ class MustWatchDigestTest {
 
         val digest = MustWatchDigest(repository, InMemoryAppPreferences(), clock)
             .forYesterday(timeZone)
+            .getOrThrow()
 
         assertEquals(LocalDate(2025, 11, 2), digest.generatedOn)
         assertEquals(LocalDate(2025, 11, 1), repository.requestedDate)
+    }
+
+    @Test
+    fun `propagates repository failures so the worker can retry`() = runTest {
+        val repository = FakeRepository(games, failure = RuntimeException("network down"))
+        val digest = MustWatchDigest(repository, InMemoryAppPreferences())
+            .forDate(LocalDate(2025, 9, 21), timeZone)
+
+        assertTrue(digest.isFailure)
     }
 }

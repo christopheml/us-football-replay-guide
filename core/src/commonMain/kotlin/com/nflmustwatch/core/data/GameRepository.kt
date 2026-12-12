@@ -16,6 +16,9 @@ interface GameRepository {
     /** All games of [week], with cached ratings attached. Served from cache unless [refresh] is true. */
     suspend fun schedule(week: SeasonWeek, refresh: Boolean = false): Result<List<Game>>
 
+    /** Looks up a previously loaded game from the local cache, with any cached rating attached. */
+    suspend fun cachedGame(gameId: String): Game? = null
+
     /** Rates one finished game, using the cached rating when there is one. */
     suspend fun rating(game: Game, refresh: Boolean = false): Result<RatedGame>
 

@@ -33,6 +33,7 @@ class ScheduleViewModel(
     private val _state = MutableStateFlow(UiState())
     val state: StateFlow<UiState> = _state.asStateFlow()
 
+    private var loadJob: Job? = null
     private var ratingJob: Job? = null
 
     init {
@@ -41,7 +42,7 @@ class ScheduleViewModel(
                 _state.update { it.copy(settings = settings) }
             }
         }
-        viewModelScope.launch {
+        loadJob = viewModelScope.launch {
             val current = repository.currentWeek()
             _state.update {
                 it.copy(weeks = SeasonCalendar.weeksOf(current.year), selectedWeek = current)
@@ -52,29 +53,26 @@ class ScheduleViewModel(
 
     fun selectWeek(week: SeasonWeek) {
         if (week == _state.value.selectedWeek) return
+        loadJob?.cancel()
+        ratingJob?.cancel()
         _state.update {
-            it.copy(selectedWeek = week, games = emptyList(), loading = true, failed = false)
+            it.copy(
+                selectedWeek = week,
+                games = emptyList(),
+                loading = true,
+                ratingInProgress = false,
+                failed = false,
+            )
         }
-        viewModelScope.launch { load(week, refresh = false) }
+        loadJob = viewModelScope.launch { load(week, refresh = false) }
     }
 
     fun refresh() {
         val week = _state.value.selectedWeek ?: return
-        viewModelScope.launch { load(week, refresh = true) }
-    }
-
-    fun toggleReveal(game: Game) {
-        viewModelScope.launch {
-            val settings = preferences.current()
-            if (settings.isRevealed(
-                    game.id,
-                )
-            ) {
-                preferences.hideAgain(game.id)
-            } else {
-                preferences.reveal(game.id)
-            }
-        }
+        loadJob?.cancel()
+        ratingJob?.cancel()
+        _state.update { it.copy(ratingInProgress = false) }
+        loadJob = viewModelScope.launch { load(week, refresh = true) }
     }
 
     private suspend fun load(week: SeasonWeek, refresh: Boolean) {
@@ -94,8 +92,11 @@ class ScheduleViewModel(
     /** Ratings land one by one, so the list stays usable while the box scores are fetched. */
     private fun rate(games: List<Game>, refresh: Boolean) {
         ratingJob?.cancel()
-        val pending = games.filter { it.isRateable && it.actionScore == null }
-        if (pending.isEmpty()) return
+        val pending = games.filter { it.isRateable && (refresh || it.actionScore == null) }
+        if (pending.isEmpty()) {
+            _state.update { it.copy(ratingInProgress = false) }
+            return
+        }
         _state.update { it.copy(ratingInProgress = true) }
         ratingJob = viewModelScope.launch {
             repository.rateWeek(pending, refresh) { rated ->

@@ -22,7 +22,7 @@ class DigestWorker(context: Context, parameters: WorkerParameters) :
         return suspendRunCatching {
             val settings = graph.preferences.current()
             if (!settings.digestEnabled) return@suspendRunCatching
-            val digest = graph.digest.forYesterday()
+            val digest = graph.digest.forYesterday().getOrThrow()
             val digestDay = digest.generatedOn.toString()
             if (settings.lastDigestDate == digestDay) return@suspendRunCatching
             if (DigestNotifier.show(applicationContext, digest)) {

@@ -32,6 +32,7 @@ object Strings {
     const val emptyMustWatch =
         "Rien de marquant sur la période. Revenez après la prochaine journée."
     const val loadError = "Impossible de charger le calendrier. Vérifiez votre connexion."
+    const val ratingLoadError = "Impossible de calculer le verdict. Vérifiez votre connexion."
     const val retry = "Réessayer"
 
     const val settingsSpoilerTitle = "Sans spoiler"
