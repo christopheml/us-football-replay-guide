@@ -4,6 +4,8 @@ import android.app.Application
 import android.content.Context
 import com.nflmustwatch.app.data.DataStoreAppPreferences
 import com.nflmustwatch.app.data.FileGameDataCache
+import com.nflmustwatch.app.data.FileLogoDiskCache
+import com.nflmustwatch.app.data.TeamLogoLoader
 import com.nflmustwatch.app.notifications.DigestNotifier
 import com.nflmustwatch.app.notifications.DigestScheduler
 import com.nflmustwatch.core.CoreFactory
@@ -22,10 +24,15 @@ class NflMustWatchApplication : Application() {
 
         val preferences = DataStoreAppPreferences(this)
         val cache = FileGameDataCache(filesDir.resolve("game-cache.json"))
+        val logoCache = FileLogoDiskCache(cacheDir.resolve("team-logos"))
         AppServices.install(
             AppGraph(
                 repository = CoreFactory.createGameRepository(cache = cache),
                 preferences = preferences,
+                logoLoader = TeamLogoLoader(
+                    fetcher = CoreFactory.createBytesFetcher(),
+                    diskCache = logoCache,
+                ),
             ),
         )
 

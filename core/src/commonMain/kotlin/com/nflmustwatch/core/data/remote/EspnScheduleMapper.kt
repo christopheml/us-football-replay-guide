@@ -114,16 +114,26 @@ internal object EspnScheduleMapper {
         )
     }
 
-    fun TeamDto.toTeam(record: String? = null): Team = Team(
-        id = id,
-        abbreviation = abbreviation ?: shortDisplayName?.take(3)?.uppercase() ?: id,
-        displayName = displayName ?: listOfNotNull(location, name).joinToString(" ").ifBlank { id },
-        shortName = shortDisplayName ?: name ?: abbreviation ?: id,
-        logoUrl = logo ?: logos.firstOrNull()?.href,
-        primaryColor = color,
-        secondaryColor = alternateColor,
-        record = record,
-    )
+    fun TeamDto.toTeam(record: String? = null): Team {
+        val validLogos = logos.filter { !it.href.isNullOrBlank() }
+        val defaultLogo = logo?.takeIf { it.isNotBlank() }
+            ?: validLogos.firstOrNull { "default" in it.rel && "dark" !in it.rel }?.href
+            ?: validLogos.firstOrNull { "dark" !in it.rel }?.href
+            ?: validLogos.firstOrNull()?.href
+        val darkLogo = validLogos.firstOrNull { "dark" in it.rel }?.href
+        return Team(
+            id = id,
+            abbreviation = abbreviation ?: shortDisplayName?.take(3)?.uppercase() ?: id,
+            displayName = displayName
+                ?: listOfNotNull(location, name).joinToString(" ").ifBlank { id },
+            shortName = shortDisplayName ?: name ?: abbreviation ?: id,
+            logoUrl = defaultLogo,
+            darkLogoUrl = darkLogo,
+            primaryColor = color,
+            secondaryColor = alternateColor,
+            record = record,
+        )
+    }
 
     /** Night games start at or after 7pm Eastern (Thursday, Sunday and Monday night windows). */
     fun isPrimetime(kickoff: Instant): Boolean = kickoff.toLocalDateTime(NflTimeZone).hour >= 19

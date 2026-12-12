@@ -10,6 +10,8 @@ data class Team(
     val displayName: String,
     val shortName: String,
     val logoUrl: String? = null,
+    /** Dark-surface variant when the feed supplies one (e.g. ESPN's `rel: ["dark"]` logo). */
+    val darkLogoUrl: String? = null,
     /** Hex colour without the leading `#`, e.g. `002244`. */
     val primaryColor: String? = null,
     val secondaryColor: String? = null,

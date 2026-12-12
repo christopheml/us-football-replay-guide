@@ -96,7 +96,7 @@ internal data class TeamDto(
 )
 
 @Serializable
-internal data class LogoDto(val href: String? = null)
+internal data class LogoDto(val href: String? = null, val rel: List<String> = emptyList())
 
 @Serializable
 internal data class SeasonWeeksDto(

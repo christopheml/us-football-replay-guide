@@ -1,14 +1,20 @@
 package com.nflmustwatch.app
 
+import com.nflmustwatch.app.data.TeamLogoLoader
+import com.nflmustwatch.core.CoreFactory
 import com.nflmustwatch.core.data.GameRepository
 import com.nflmustwatch.core.data.settings.AppPreferences
 import com.nflmustwatch.core.domain.MustWatchDigest
 
 /**
- * Hand-rolled dependency graph. The app has three services; a DI framework would cost more than
- * it saves.
+ * Hand-rolled dependency graph. The app has a small, fixed set of services; a DI framework would
+ * cost more than it saves.
  */
-class AppGraph(val repository: GameRepository, val preferences: AppPreferences) {
+class AppGraph(
+    val repository: GameRepository,
+    val preferences: AppPreferences,
+    val logoLoader: TeamLogoLoader = TeamLogoLoader(CoreFactory.createBytesFetcher()),
+) {
     val digest: MustWatchDigest = MustWatchDigest(repository, preferences)
 }
 

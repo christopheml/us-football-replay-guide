@@ -1,6 +1,8 @@
 package com.nflmustwatch.core.data.remote
 
+import com.nflmustwatch.core.data.remote.dto.LogoDto
 import com.nflmustwatch.core.data.remote.dto.ScoreboardDto
+import com.nflmustwatch.core.data.remote.dto.TeamDto
 import com.nflmustwatch.core.model.GameState
 import com.nflmustwatch.core.model.SeasonPhase
 import kotlin.test.Test
@@ -74,5 +76,41 @@ class EspnScheduleMapperTest {
     fun `marks conference games`() {
         assertTrue(games.first().isConferenceGame)
         assertTrue(!games[1].isConferenceGame)
+    }
+
+    @Test
+    fun `maps team logo urls including dark variants from logos list`() {
+        val game = games.first()
+        assertEquals("https://a.espncdn.com/i/teamlogos/nfl/500/sea.png", game.home.logoUrl)
+        assertNull(game.home.darkLogoUrl)
+        assertNull(games[1].home.logoUrl)
+
+        val withLogoList = with(EspnScheduleMapper) {
+            TeamDto(
+                id = "13",
+                abbreviation = "LV",
+                displayName = "Las Vegas Raiders",
+                logos = listOf(
+                    LogoDto(
+                        href = "https://a.espncdn.com/i/teamlogos/nfl/500-dark/lv.png",
+                        rel = listOf("full", "dark"),
+                    ),
+                    LogoDto(
+                        href = "https://a.espncdn.com/i/teamlogos/nfl/500/lv.png",
+                        rel = listOf("full", "default"),
+                    ),
+                ),
+            ).toTeam()
+        }
+        assertEquals("https://a.espncdn.com/i/teamlogos/nfl/500/lv.png", withLogoList.logoUrl)
+        assertEquals(
+            "https://a.espncdn.com/i/teamlogos/nfl/500-dark/lv.png",
+            withLogoList.darkLogoUrl,
+        )
+
+        val withBlankLogo = with(EspnScheduleMapper) {
+            TeamDto(id = "1", abbreviation = "ATL", logo = "   ").toTeam()
+        }
+        assertNull(withBlankLogo.logoUrl)
     }
 }

@@ -1,6 +1,8 @@
 package com.nflmustwatch.app
 
 import androidx.compose.ui.window.ComposeUIViewController
+import com.nflmustwatch.app.data.NsLogoDiskCache
+import com.nflmustwatch.app.data.TeamLogoLoader
 import com.nflmustwatch.core.CoreFactory
 import com.nflmustwatch.core.data.settings.InMemoryAppPreferences
 import platform.UIKit.UIViewController
@@ -16,6 +18,10 @@ fun MainViewController(): UIViewController {
             AppGraph(
                 repository = CoreFactory.createGameRepository(),
                 preferences = InMemoryAppPreferences(),
+                logoLoader = TeamLogoLoader(
+                    fetcher = CoreFactory.createBytesFetcher(),
+                    diskCache = NsLogoDiskCache(),
+                ),
             ),
         )
     }

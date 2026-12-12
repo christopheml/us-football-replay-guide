@@ -13,6 +13,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -24,6 +25,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import com.nflmustwatch.app.data.LocalTeamLogoLoader
 import com.nflmustwatch.app.theme.NflMustWatchTheme
 import com.nflmustwatch.app.ui.AppIcons
 import com.nflmustwatch.app.ui.Strings
@@ -49,53 +51,56 @@ private const val TAB_MUST_WATCH = 1
 /** Entry point shared by Android and iOS. */
 @Composable
 fun App(startOnMustWatch: Boolean = false) {
-    NflMustWatchTheme {
-        Surface(
-            modifier = Modifier.fillMaxSize(),
-            color = MaterialTheme.colorScheme.background,
-        ) {
-            val navController = rememberNavController()
-            // The game being looked at is passed in memory rather than through the route: it
-            // keeps the detail screen typed, and there is nothing to parse or to get wrong.
-            var selectedGame by remember { mutableStateOf<Game?>(null) }
+    val logoLoader = if (AppServices.isInstalled) AppServices.graph.logoLoader else null
+    CompositionLocalProvider(LocalTeamLogoLoader provides logoLoader) {
+        NflMustWatchTheme {
+            Surface(
+                modifier = Modifier.fillMaxSize(),
+                color = MaterialTheme.colorScheme.background,
+            ) {
+                val navController = rememberNavController()
+                // The game being looked at is passed in memory rather than through the route: it
+                // keeps the detail screen typed, and there is nothing to parse or to get wrong.
+                var selectedGame by remember { mutableStateOf<Game?>(null) }
 
-            NavHost(navController = navController, startDestination = Routes.HOME) {
-                composable(Routes.HOME) {
-                    HomeScreen(
-                        startOnMustWatch = startOnMustWatch,
-                        onGameClick = { game ->
-                            selectedGame = game
-                            navController.navigate(Routes.GAME)
-                        },
-                        onSettingsClick = { navController.navigate(Routes.SETTINGS) },
-                    )
-                }
-
-                composable(Routes.SETTINGS) {
-                    val graph = AppServices.graph
-                    SettingsScreen(
-                        viewModel = viewModel { SettingsViewModel(graph.preferences) },
-                        onBack = { navController.popBackStack() },
-                    )
-                }
-
-                composable(Routes.GAME) {
-                    val graph = AppServices.graph
-                    val game = selectedGame
-                    if (game == null) {
-                        // Only reachable after the process was killed while on this screen.
-                        LaunchedEffect(Unit) { navController.popBackStack() }
-                    } else {
-                        GameDetailScreen(
-                            viewModel = viewModel(key = "detail-${game.id}") {
-                                GameDetailViewModel(
-                                    repository = graph.repository,
-                                    preferences = graph.preferences,
-                                    game = game,
-                                )
+                NavHost(navController = navController, startDestination = Routes.HOME) {
+                    composable(Routes.HOME) {
+                        HomeScreen(
+                            startOnMustWatch = startOnMustWatch,
+                            onGameClick = { game ->
+                                selectedGame = game
+                                navController.navigate(Routes.GAME)
                             },
+                            onSettingsClick = { navController.navigate(Routes.SETTINGS) },
+                        )
+                    }
+
+                    composable(Routes.SETTINGS) {
+                        val graph = AppServices.graph
+                        SettingsScreen(
+                            viewModel = viewModel { SettingsViewModel(graph.preferences) },
                             onBack = { navController.popBackStack() },
                         )
+                    }
+
+                    composable(Routes.GAME) {
+                        val graph = AppServices.graph
+                        val game = selectedGame
+                        if (game == null) {
+                            // Only reachable after the process was killed while on this screen.
+                            LaunchedEffect(Unit) { navController.popBackStack() }
+                        } else {
+                            GameDetailScreen(
+                                viewModel = viewModel(key = "detail-${game.id}") {
+                                    GameDetailViewModel(
+                                        repository = graph.repository,
+                                        preferences = graph.preferences,
+                                        game = game,
+                                    )
+                                },
+                                onBack = { navController.popBackStack() },
+                            )
+                        }
                     }
                 }
             }
