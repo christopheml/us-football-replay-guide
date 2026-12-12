@@ -81,7 +81,6 @@ class MustWatchDigestTest {
                 verdict = it,
                 positivePoints = actionValue,
                 negativePoints = 0.0,
-                netBeforeSuspense = actionValue,
                 suspenseMultiplier = 1.0,
                 isBlowout = false,
                 cappedByBlowout = false,

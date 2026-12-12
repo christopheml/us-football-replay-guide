@@ -48,6 +48,6 @@ data class CachedRating(
     val fetchedAt: Instant? = null,
 ) {
     companion object {
-        const val CURRENT_SCHEMA_VERSION = 1
+        const val CURRENT_SCHEMA_VERSION = 2
     }
 }

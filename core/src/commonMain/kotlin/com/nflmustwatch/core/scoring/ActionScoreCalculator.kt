@@ -2,6 +2,7 @@ package com.nflmustwatch.core.scoring
 
 import com.nflmustwatch.core.model.ActionScore
 import com.nflmustwatch.core.model.ActionScoreLine
+import com.nflmustwatch.core.model.ActionSignal
 import com.nflmustwatch.core.model.ActionVerdict
 import com.nflmustwatch.core.model.GameInsights
 import kotlin.math.abs
@@ -108,61 +109,83 @@ class ActionScoreCalculator(private val config: ActionScoreConfig = ActionScoreC
     fun score(insights: GameInsights): ActionScore {
         val positiveLines = mutableListOf<ActionScoreLine>()
         val negativeLines = mutableListOf<ActionScoreLine>()
-        val missing = mutableListOf<String>()
+        val missing = mutableListOf<ActionSignal>()
 
-        fun addPositive(label: String, count: Int?, schedule: List<Double>) {
+        fun addPositive(signal: ActionSignal, count: Int?, schedule: List<Double>) {
             if (count == null) {
-                missing += label
+                missing += signal
                 return
             }
             val pts = diminishingSum(count, schedule)
-            if (pts > 0.0) positiveLines += ActionScoreLine(label, count, pts)
+            if (pts > 0.0) positiveLines += ActionScoreLine(signal, count, pts)
         }
 
-        addPositive("TD", insights.touchdowns, config.touchdowns)
-        addPositive("TD déf/ret", insights.returnTouchdowns, config.returnTouchdowns)
-        addPositive("Safety", insights.safeties, config.safeties)
-        addPositive("Turnover", insights.turnovers, config.turnovers)
-        addPositive("4th stop", insights.turnoversOnDowns, config.turnoversOnDowns)
-        addPositive("4th >2y", insights.longFourthDownConversions, config.longFourthDownConversions)
-        addPositive("30+ yds", insights.bigPlays, config.bigPlays30Plus)
+        addPositive(ActionSignal.TOUCHDOWN, insights.touchdowns, config.touchdowns)
+        addPositive(
+            ActionSignal.DEFENSIVE_OR_RETURN_TD,
+            insights.returnTouchdowns,
+            config.returnTouchdowns,
+        )
+        addPositive(ActionSignal.SAFETY, insights.safeties, config.safeties)
+        addPositive(ActionSignal.TURNOVER, insights.turnovers, config.turnovers)
+        addPositive(
+            ActionSignal.FOURTH_DOWN_STOP,
+            insights.turnoversOnDowns,
+            config.turnoversOnDowns,
+        )
+        addPositive(
+            ActionSignal.LONG_FOURTH_DOWN_CONVERSION,
+            insights.longFourthDownConversions,
+            config.longFourthDownConversions,
+        )
+        addPositive(ActionSignal.BIG_PLAY_30_PLUS, insights.bigPlays, config.bigPlays30Plus)
         val mediumExplosive = if (insights.explosivePlays != null && insights.bigPlays != null) {
             (insights.explosivePlays - insights.bigPlays).coerceAtLeast(0)
         } else {
             null
         }
-        addPositive("20-29 yds", mediumExplosive, config.explosivePlays20To29)
-        addPositive("Sack", insights.sacks, config.sacks)
-        addPositive("PD", insights.passesDefended, config.passesDefended)
-        addPositive("FG 50+", insights.longFieldGoals, config.longFieldGoals)
-        addPositive("Perf", insights.standoutPerformances.size, config.standoutPerformances)
+        addPositive(
+            ActionSignal.EXPLOSIVE_PLAY_20_TO_29,
+            mediumExplosive,
+            config.explosivePlays20To29,
+        )
+        addPositive(ActionSignal.SACK, insights.sacks, config.sacks)
+        addPositive(ActionSignal.PASS_DEFENDED, insights.passesDefended, config.passesDefended)
+        addPositive(ActionSignal.LONG_FIELD_GOAL, insights.longFieldGoals, config.longFieldGoals)
+        addPositive(
+            ActionSignal.STANDOUT_PERFORMANCE,
+            insights.standoutPerformances.size,
+            config.standoutPerformances,
+        )
 
         if (insights.teamPunts == null) {
-            missing += "Punts"
+            missing += ActionSignal.PUNTS
         } else {
             val excessPunts = insights.teamPunts.sumOf {
                 (it - config.puntFranchisePerTeam).coerceAtLeast(0)
             }
             if (excessPunts > 0) {
                 negativeLines += ActionScoreLine(
-                    label = "Punts >${config.puntFranchisePerTeam}/éq",
+                    signal = ActionSignal.PUNTS,
                     count = excessPunts,
                     points = excessPunts * config.excessPuntPenalty,
+                    franchise = config.puntFranchisePerTeam,
                 )
             }
         }
 
         if (insights.teamPenalties == null) {
-            missing += "Fautes"
+            missing += ActionSignal.PENALTIES
         } else {
             val excessPenalties = insights.teamPenalties.sumOf {
                 (it - config.penaltyFranchisePerTeam).coerceAtLeast(0)
             }
             if (excessPenalties > 0) {
                 negativeLines += ActionScoreLine(
-                    label = "Fautes >${config.penaltyFranchisePerTeam}/éq",
+                    signal = ActionSignal.PENALTIES,
                     count = excessPenalties,
                     points = excessPenalties * config.excessPenaltyPenalty,
+                    franchise = config.penaltyFranchisePerTeam,
                 )
             }
         }
@@ -205,7 +228,6 @@ class ActionScoreCalculator(private val config: ActionScoreConfig = ActionScoreC
             verdict = verdict,
             positivePoints = positivePoints,
             negativePoints = negativePoints,
-            netBeforeSuspense = netBeforeSuspense,
             suspenseMultiplier = suspenseMultiplier,
             isBlowout = blowout,
             cappedByBlowout = cappedByBlowout,

@@ -1,5 +1,6 @@
 package com.nflmustwatch.core.text
 
+import com.nflmustwatch.core.model.ActionSignal
 import com.nflmustwatch.core.model.ActionVerdict
 import com.nflmustwatch.core.model.SeasonPhase
 import com.nflmustwatch.core.model.SeasonWeek
@@ -17,6 +18,24 @@ object Labels {
         ActionVerdict.WATCH_ONE_STAR -> "À voir ★"
         ActionVerdict.HIGHLIGHTS_ONLY -> "Highlights uniquement"
         ActionVerdict.SKIP -> "À zapper"
+    }
+
+    /** Display label for an [ActionSignal] line or missing-signal notice. */
+    fun actionSignal(signal: ActionSignal, franchise: Int? = null): String = when (signal) {
+        ActionSignal.TOUCHDOWN -> "TD"
+        ActionSignal.DEFENSIVE_OR_RETURN_TD -> "TD déf/ret"
+        ActionSignal.SAFETY -> "Safety"
+        ActionSignal.TURNOVER -> "Turnover"
+        ActionSignal.FOURTH_DOWN_STOP -> "4th stop"
+        ActionSignal.LONG_FOURTH_DOWN_CONVERSION -> "4th >2y"
+        ActionSignal.BIG_PLAY_30_PLUS -> "30+ yds"
+        ActionSignal.EXPLOSIVE_PLAY_20_TO_29 -> "20-29 yds"
+        ActionSignal.SACK -> "Sack"
+        ActionSignal.PASS_DEFENDED -> "PD"
+        ActionSignal.LONG_FIELD_GOAL -> "FG 50+"
+        ActionSignal.STANDOUT_PERFORMANCE -> "Perf"
+        ActionSignal.PUNTS -> franchise?.let { "Punts >$it/éq" } ?: "Punts"
+        ActionSignal.PENALTIES -> franchise?.let { "Fautes >$it/éq" } ?: "Fautes"
     }
 
     fun week(week: SeasonWeek): String = when (week.phase) {

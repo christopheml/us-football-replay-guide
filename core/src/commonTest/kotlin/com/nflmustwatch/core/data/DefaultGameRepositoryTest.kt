@@ -5,6 +5,7 @@ import com.nflmustwatch.core.data.cache.InMemoryGameDataCache
 import com.nflmustwatch.core.data.remote.EspnApi
 import com.nflmustwatch.core.data.remote.EspnFixtures
 import com.nflmustwatch.core.data.remote.createEspnHttpClient
+import com.nflmustwatch.core.model.ActionSignal
 import com.nflmustwatch.core.model.SeasonPhase
 import com.nflmustwatch.core.model.SeasonWeek
 import io.ktor.client.HttpClient
@@ -340,7 +341,7 @@ class DefaultGameRepositoryTest {
         // Simulate a partial rating cached right after the final whistle.
         cache.putRating(
             gameId = game.id,
-            actionScore = first.actionScore.copy(missingSignals = listOf("winProbability")),
+            actionScore = first.actionScore.copy(missingSignals = listOf(ActionSignal.PUNTS)),
             insights = first.insights,
             fetchedAt = clock.current,
         )

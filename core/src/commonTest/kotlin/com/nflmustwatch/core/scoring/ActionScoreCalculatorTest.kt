@@ -271,7 +271,6 @@ class ActionScoreCalculatorTest {
             verdict = ActionVerdict.SKIP,
             positivePoints = 0.0,
             negativePoints = 0.0,
-            netBeforeSuspense = 0.0,
             suspenseMultiplier = 1.0,
             isBlowout = false,
             cappedByBlowout = false,
@@ -322,6 +321,6 @@ class ActionScoreCalculatorTest {
         )
         assertTrue(blowoutScore.netBeforeSuspense < ActionScoreConfig.Default.highlightsThreshold)
         assertEquals(ActionVerdict.SKIP, blowoutScore.verdict)
-        assertTrue(blowoutScore.verdict.ordinal >= closeScore.verdict.ordinal)
+        assertTrue(blowoutScore.verdict.priority >= closeScore.verdict.priority)
     }
 }

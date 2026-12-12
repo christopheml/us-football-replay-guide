@@ -8,6 +8,7 @@ import com.nflmustwatch.core.model.GameInsights
 import com.nflmustwatch.core.model.GameState
 import com.nflmustwatch.core.model.SeasonPhase
 import com.nflmustwatch.core.model.SeasonWeek
+import com.nflmustwatch.core.model.actionGameComparator
 import com.nflmustwatch.core.text.Labels
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.TimeZone
@@ -52,7 +53,12 @@ fun main(args: Array<String>) {
             println("${Labels.week(week)} · saison ${week.year}")
             println()
 
-            games.sortedWith(actionOrder(rated, spoilers))
+            games.sortedWith(
+                actionGameComparator(
+                    revealAllScores = spoilers,
+                    newestKickoffFirst = false,
+                ) { rated[it.id]?.actionScore },
+            )
                 .forEach { game ->
                     val entry = rated[game.id]
                     println(
@@ -67,18 +73,6 @@ fun main(args: Array<String>) {
         }
     }
 }
-
-private fun actionOrder(rated: Map<String, RatedGame>, spoilers: Boolean): Comparator<Game> =
-    compareBy<Game> { rated[it.id]?.actionScore?.verdict?.ordinal ?: Int.MAX_VALUE }
-        .thenByDescending { game ->
-            val score = rated[game.id]?.actionScore
-            if (score != null && (spoilers || score.verdict.isFullWatch)) {
-                score.value
-            } else {
-                Double.NEGATIVE_INFINITY
-            }
-        }
-        .thenBy { it.kickoff }
 
 private fun usage(): Nothing {
     System.err.println(USAGE)
@@ -133,10 +127,10 @@ private fun actionDetails(action: ActionScore, insights: GameInsights?): List<St
         }
     }
     val positives = action.positiveLines.joinToString(" · ") {
-        "${it.count} ${it.label} (+%.1f)".format(it.points)
+        "${it.count} ${Labels.actionSignal(it.signal, it.franchise)} (+%.1f)".format(it.points)
     }
     val negatives = action.negativeLines.joinToString(" · ") {
-        "${it.count} ${it.label} (-%.1f)".format(it.points)
+        "${it.count} ${Labels.actionSignal(it.signal, it.franchise)} (-%.1f)".format(it.points)
     }
     return listOf(summary, positives, negatives).filter { it.isNotEmpty() }
 }

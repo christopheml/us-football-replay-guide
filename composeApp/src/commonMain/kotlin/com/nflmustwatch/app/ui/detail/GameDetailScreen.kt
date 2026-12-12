@@ -323,7 +323,7 @@ private fun ActionBreakdown(score: ActionScore) {
 private fun ActionLineRow(line: ActionScoreLine, prefix: String) {
     Row(modifier = Modifier.fillMaxWidth()) {
         Text(
-            text = "${line.count} ${line.label}",
+            text = "${line.count} ${Labels.actionSignal(line.signal, line.franchise)}",
             style = MaterialTheme.typography.bodySmall,
             modifier = Modifier.weight(1f),
         )

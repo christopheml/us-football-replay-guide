@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import com.nflmustwatch.app.ui.Strings
 import com.nflmustwatch.app.ui.components.GameCard
 import com.nflmustwatch.core.model.Game
+import com.nflmustwatch.core.model.actionGameComparator
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -38,16 +39,7 @@ fun MustWatchScreen(
     val state by viewModel.state.collectAsState()
     val ranked = state.games
         .filter { it.actionScore?.verdict?.isWatchable == true }
-        .sortedWith(
-            compareBy<Game> { it.actionScore?.verdict?.ordinal ?: Int.MAX_VALUE }
-                .thenByDescending { game ->
-                    // Keep star-rated games ordered best first, and order "Highlights
-                    // uniquement" by kickoff so no numeric nuance leaks among highlights.
-                    val score = game.actionScore
-                    if (score != null && score.verdict.isFullWatch) score.value else 0.0
-                }
-                .thenByDescending { it.kickoff },
-        )
+        .sortedWith(actionGameComparator())
 
     PullToRefreshBox(
         isRefreshing = state.loading && ranked.isNotEmpty(),

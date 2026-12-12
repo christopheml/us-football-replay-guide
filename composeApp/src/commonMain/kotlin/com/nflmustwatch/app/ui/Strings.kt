@@ -1,8 +1,10 @@
 package com.nflmustwatch.app.ui
 
 import com.nflmustwatch.core.data.settings.ActionDigestMinimum
+import com.nflmustwatch.core.model.ActionSignal
 import com.nflmustwatch.core.model.SeasonPhase
 import com.nflmustwatch.core.model.SeasonWeek
+import com.nflmustwatch.core.text.Labels
 
 /**
  * The app's own wording; labels shared with other front ends live in `core`'s `Labels`. Nothing
@@ -60,8 +62,8 @@ object Strings {
         ActionDigestMinimum.HIGHLIGHTS -> "Highlights inclus"
     }
 
-    fun missingActionSignals(signals: List<String>): String =
-        "Données ESPN absentes pour : ${signals.joinToString(", ")}."
+    fun missingActionSignals(signals: List<ActionSignal>): String =
+        "Données ESPN absentes pour : ${signals.joinToString(", ") { Labels.actionSignal(it) }}."
 
     const val gameInfoTitle = "Informations"
     const val venueLabel = "Stade"

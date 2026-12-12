@@ -11,7 +11,7 @@ enum class ActionDigestMinimum(val minimumVerdict: ActionVerdict) {
     HIGHLIGHTS(ActionVerdict.HIGHLIGHTS_ONLY),
     ;
 
-    fun matches(verdict: ActionVerdict): Boolean = verdict.ordinal <= minimumVerdict.ordinal
+    fun matches(verdict: ActionVerdict): Boolean = verdict.priority <= minimumVerdict.priority
 }
 
 /**

@@ -10,6 +10,7 @@ import com.nflmustwatch.core.domain.SeasonCalendar
 import com.nflmustwatch.core.model.Game
 import com.nflmustwatch.core.model.SeasonPhase
 import com.nflmustwatch.core.model.SeasonWeek
+import com.nflmustwatch.core.model.actionGameComparator
 import com.nflmustwatch.core.scoring.ActionScoreCalculator
 import com.nflmustwatch.core.suspendRunCatching
 import kotlinx.coroutines.CoroutineDispatcher
@@ -163,11 +164,7 @@ internal class DefaultGameRepository(
                 } else {
                     game
                 }
-            }.sortedWith(
-                compareBy<Game> { it.actionScore?.verdict?.ordinal ?: Int.MAX_VALUE }
-                    .thenByDescending { it.actionScore?.value ?: Double.NEGATIVE_INFINITY }
-                    .thenByDescending { it.kickoff },
-            )
+            }.sortedWith(actionGameComparator())
         }
     }
 

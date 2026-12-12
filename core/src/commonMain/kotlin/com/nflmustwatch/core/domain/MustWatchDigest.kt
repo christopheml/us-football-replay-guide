@@ -3,7 +3,7 @@ package com.nflmustwatch.core.domain
 import com.nflmustwatch.core.data.GameRepository
 import com.nflmustwatch.core.data.settings.AppPreferences
 import com.nflmustwatch.core.model.ActionVerdict
-import com.nflmustwatch.core.model.Game
+import com.nflmustwatch.core.model.actionGameComparator
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -43,17 +43,7 @@ class MustWatchDigest(
                         settings.actionDigestMinimum.matches(it)
                     } == true
                 }
-                .sortedWith(
-                    compareBy<Game> { it.actionScore?.verdict?.ordinal ?: Int.MAX_VALUE }
-                        .thenByDescending { game ->
-                            if (game.actionScore?.verdict?.isFullWatch == true) {
-                                game.actionScore.value
-                            } else {
-                                0.0
-                            }
-                        }
-                        .thenByDescending { it.kickoff },
-                )
+                .sortedWith(actionGameComparator())
                 .mapNotNull { game ->
                     val verdict = game.actionScore?.verdict ?: return@mapNotNull null
                     Entry(gameId = game.id, matchup = game.matchup, verdict = verdict)
