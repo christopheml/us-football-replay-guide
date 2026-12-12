@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nflmustwatch.app.data.LocalTeamLogoLoader
+import com.nflmustwatch.app.theme.LocalIsDarkTheme
 import com.nflmustwatch.app.theme.teamColor
 import com.nflmustwatch.core.model.Team
 import kotlin.math.sqrt
@@ -43,7 +44,7 @@ import kotlin.math.sqrt
 @Composable
 fun TeamCrest(team: Team, modifier: Modifier = Modifier, size: Dp = 50.dp) {
     val slotHeight = size * SLOT_HEIGHT_RATIO
-    val isDarkSurface = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val isDarkSurface = LocalIsDarkTheme.current
     val darkCandidate = team.darkLogoUrl?.takeIf { it.isNotBlank() }
         ?: deriveEspnDarkLogoUrl(team.logoUrl)
     val preferredDark = isDarkSurface && darkCandidate != null
@@ -118,8 +119,9 @@ private fun TeamLogoImage(bitmap: ImageBitmap, slotWidth: Dp, slotHeight: Dp) {
 @Composable
 private fun TeamAbbreviationBadge(team: Team, size: Dp) {
     val background = teamColor(team.primaryColor, MaterialTheme.colorScheme.secondaryContainer)
-    val foreground = if (background.luminance() > 0.5f) {
-        Color.Black.copy(alpha = 0.8f)
+    // WCAG geometric luminance midpoint (~0.179) separates light-text and dark-text backgrounds.
+    val foreground = if (background.luminance() > 0.179f) {
+        Color.Black.copy(alpha = 0.85f)
     } else {
         Color.White
     }

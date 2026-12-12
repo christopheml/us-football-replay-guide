@@ -1,7 +1,11 @@
 package com.nflmustwatch.app
 
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -21,6 +25,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -142,6 +147,8 @@ private fun HomeScreen(
     var tab by rememberSaveable {
         mutableStateOf(if (mustWatchTrigger > 0) TAB_MUST_WATCH else TAB_SCHEDULE)
     }
+    val scheduleListState = rememberLazyListState()
+    val mustWatchListState = rememberLazyListState()
 
     LaunchedEffect(mustWatchTrigger) {
         if (mustWatchTrigger > 0) {
@@ -177,19 +184,28 @@ private fun HomeScreen(
             }
         },
     ) { padding ->
+        val layoutDirection = LocalLayoutDirection.current
+        val screenModifier = Modifier.padding(
+            top = padding.calculateTopPadding(),
+            start = padding.calculateStartPadding(layoutDirection),
+            end = padding.calculateEndPadding(layoutDirection),
+        )
+        val bottomPadding = PaddingValues(bottom = padding.calculateBottomPadding())
         when (tab) {
             TAB_MUST_WATCH -> MustWatchScreen(
                 viewModel = viewModel { MustWatchViewModel(graph.repository, graph.preferences) },
                 onGameClick = onGameClick,
-                modifier = Modifier.padding(top = padding.calculateTopPadding()),
-                contentPadding = padding,
+                modifier = screenModifier,
+                contentPadding = bottomPadding,
+                listState = mustWatchListState,
             )
 
             else -> ScheduleScreen(
                 viewModel = viewModel { ScheduleViewModel(graph.repository, graph.preferences) },
                 onGameClick = onGameClick,
-                modifier = Modifier.padding(top = padding.calculateTopPadding()),
-                contentPadding = padding,
+                modifier = screenModifier,
+                contentPadding = bottomPadding,
+                listState = scheduleListState,
             )
         }
     }

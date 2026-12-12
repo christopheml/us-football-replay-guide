@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -24,14 +25,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nflmustwatch.app.ui.AppIcons
 import com.nflmustwatch.app.ui.Formatting
 import com.nflmustwatch.app.ui.Strings
 import com.nflmustwatch.app.ui.components.GameCard
+import com.nflmustwatch.core.data.settings.UserSettings
 import com.nflmustwatch.core.model.Game
 import com.nflmustwatch.core.model.SeasonWeek
 
@@ -42,8 +46,10 @@ fun ScheduleScreen(
     onGameClick: (Game) -> Unit,
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(0.dp),
+    listState: LazyListState = rememberLazyListState(),
 ) {
     val state by viewModel.state.collectAsState()
+    val bottomInset = contentPadding.calculateBottomPadding()
 
     Column(modifier = modifier.fillMaxSize()) {
         WeekSelector(
@@ -60,11 +66,11 @@ fun ScheduleScreen(
         // The list owns the remaining height; the week selector stays pinned above it.
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             when {
-                state.loading && state.games.isEmpty() -> CenteredBox {
+                state.loading && state.games.isEmpty() -> CenteredBox(bottomInset) {
                     CircularProgressIndicator()
                 }
 
-                state.failed && state.games.isEmpty() -> CenteredBox {
+                state.failed && state.games.isEmpty() -> CenteredBox(bottomInset) {
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -78,16 +84,17 @@ fun ScheduleScreen(
                     }
                 }
 
-                state.games.isEmpty() -> CenteredBox {
+                state.games.isEmpty() -> CenteredBox(bottomInset) {
                     Text(Strings.emptyWeek, style = MaterialTheme.typography.bodyLarge)
                 }
 
                 else -> GameList(
                     games = state.games,
-                    isRevealed = { state.settings.isRevealed(it) },
+                    settings = state.settings,
                     ratingInProgress = state.ratingInProgress,
                     onGameClick = onGameClick,
                     contentPadding = contentPadding,
+                    listState = listState,
                 )
             }
         }
@@ -97,12 +104,16 @@ fun ScheduleScreen(
 @Composable
 private fun GameList(
     games: List<Game>,
-    isRevealed: (String) -> Boolean,
+    settings: UserSettings,
     ratingInProgress: Boolean,
     onGameClick: (Game) -> Unit,
     contentPadding: PaddingValues,
+    listState: LazyListState,
 ) {
+    // Games are grouped by day, the way a fan thinks about a week.
+    val byDay = remember(games) { games.groupBy { Formatting.date(it.kickoff) } }
     LazyColumn(
+        state = listState,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(
             start = 16.dp,
@@ -112,10 +123,8 @@ private fun GameList(
         ),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        // Games are grouped by day, the way a fan thinks about a week.
-        val byDay = games.groupBy { Formatting.date(it.kickoff) }
         byDay.forEach { (day, dayGames) ->
-            item(key = "day-$day") {
+            item(key = "day-$day", contentType = "day-header") {
                 Text(
                     text = Formatting.dayHeader(day),
                     style = MaterialTheme.typography.titleSmall,
@@ -123,10 +132,10 @@ private fun GameList(
                     modifier = Modifier.padding(top = 8.dp, bottom = 2.dp),
                 )
             }
-            items(dayGames, key = { it.id }) { game ->
+            items(dayGames, key = { it.id }, contentType = { "game-card" }) { game ->
                 GameCard(
                     game = game,
-                    revealed = isRevealed(game.id),
+                    revealed = settings.isRevealed(game.id),
                     ratingInProgress = ratingInProgress,
                     onClick = { onGameClick(game) },
                 )
@@ -173,9 +182,12 @@ private fun WeekSelector(
 }
 
 @Composable
-private fun CenteredBox(content: @Composable () -> Unit) {
+private fun CenteredBox(bottomPadding: Dp, content: @Composable () -> Unit) {
     Box(
-        modifier = Modifier.fillMaxSize().padding(32.dp),
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(bottom = bottomPadding)
+            .padding(32.dp),
         contentAlignment = Alignment.Center,
     ) { content() }
 }

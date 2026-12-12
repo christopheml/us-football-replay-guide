@@ -19,6 +19,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -28,8 +29,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -188,6 +192,11 @@ private fun TeamLine(
             else -> null
         }
         if (scoreText != null) {
+            val scoreModifier = if (!revealed) {
+                Modifier.semantics { contentDescription = Strings.scoreHidden }
+            } else {
+                Modifier
+            }
             Text(
                 text = scoreText,
                 style = MaterialTheme.typography.headlineMedium,
@@ -197,6 +206,7 @@ private fun TeamLine(
                 } else {
                     MaterialTheme.colorScheme.onSurfaceVariant
                 },
+                modifier = scoreModifier,
             )
         }
     }
@@ -308,7 +318,7 @@ private fun ActionBreakdown(score: ActionScore) {
             Text(
                 text = Strings.missingActionSignals(score.missingSignals),
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = LocalContentColor.current.copy(alpha = 0.8f),
             )
         }
     }
@@ -333,31 +343,33 @@ private fun ActionLineRow(line: ActionScoreLine, prefix: String) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun StatsCard(insights: GameInsights) {
-    val stats = buildList {
-        add(Strings.statPoints to insights.totalPoints.toString())
-        add(Strings.statFinalMargin to insights.finalMargin.toString())
-        insights.touchdowns?.let { add(Strings.statTouchdowns to it.toString()) }
-        insights.bigPlays?.let { add(Strings.statBigPlays to it.toString()) }
-        insights.sacks?.let { add(Strings.statSacks to it.toString()) }
-        insights.turnovers?.let { add(Strings.statTurnovers to it.toString()) }
-        insights.passesDefended?.let { add(Strings.statPassesDefended to it.toString()) }
-        insights.teamPunts?.let { add(Strings.statPunts to it.joinToString(" / ")) }
-        insights.teamPenalties?.let { add(Strings.statPenalties to it.joinToString(" / ")) }
-        insights.turnoversOnDowns?.takeIf { it > 0 }?.let {
-            add(Strings.statFourthDownStops to it.toString())
+    val stats = remember(insights) {
+        buildList {
+            add(Strings.statPoints to insights.totalPoints.toString())
+            add(Strings.statFinalMargin to insights.finalMargin.toString())
+            insights.touchdowns?.let { add(Strings.statTouchdowns to it.toString()) }
+            insights.bigPlays?.let { add(Strings.statBigPlays to it.toString()) }
+            insights.sacks?.let { add(Strings.statSacks to it.toString()) }
+            insights.turnovers?.let { add(Strings.statTurnovers to it.toString()) }
+            insights.passesDefended?.let { add(Strings.statPassesDefended to it.toString()) }
+            insights.teamPunts?.let { add(Strings.statPunts to it.joinToString(" / ")) }
+            insights.teamPenalties?.let { add(Strings.statPenalties to it.joinToString(" / ")) }
+            insights.turnoversOnDowns?.takeIf { it > 0 }?.let {
+                add(Strings.statFourthDownStops to it.toString())
+            }
+            insights.longFourthDownConversions?.takeIf { it > 0 }?.let {
+                add(Strings.statLongFourthDowns to it.toString())
+            }
+            insights.longFieldGoals?.takeIf { it > 0 }?.let {
+                add(Strings.statLongFieldGoals to it.toString())
+            }
+            insights.safeties?.takeIf { it > 0 }?.let { add(Strings.statSafeties to it.toString()) }
+            add(Strings.statLeadChanges to insights.leadChanges.toString())
+            if (insights.largestComeback > 0) {
+                add(Strings.statLargestComeback to Strings.pointsUnit(insights.largestComeback))
+            }
+            insights.bestPasserRating?.let { add(Strings.statBestPasserRating to it.toString()) }
         }
-        insights.longFourthDownConversions?.takeIf { it > 0 }?.let {
-            add(Strings.statLongFourthDowns to it.toString())
-        }
-        insights.longFieldGoals?.takeIf { it > 0 }?.let {
-            add(Strings.statLongFieldGoals to it.toString())
-        }
-        insights.safeties?.takeIf { it > 0 }?.let { add(Strings.statSafeties to it.toString()) }
-        add(Strings.statLeadChanges to insights.leadChanges.toString())
-        if (insights.largestComeback > 0) {
-            add(Strings.statLargestComeback to Strings.pointsUnit(insights.largestComeback))
-        }
-        insights.bestPasserRating?.let { add(Strings.statBestPasserRating to it.toString()) }
     }
 
     Card(

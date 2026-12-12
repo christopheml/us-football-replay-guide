@@ -16,13 +16,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.nflmustwatch.app.theme.LocalIsDarkTheme
 import com.nflmustwatch.app.ui.AppIcons
 import com.nflmustwatch.app.ui.Strings
 import com.nflmustwatch.core.model.ActionVerdict
+import com.nflmustwatch.core.text.Labels
 
 /**
  * Compact icon + short label placed next to the teams on a game card (and in the detail header):
@@ -38,7 +41,9 @@ fun VerdictIndicator(
     showLabel: Boolean = true,
 ) {
     Column(
-        modifier = modifier,
+        modifier = modifier.semantics(mergeDescendants = true) {
+            contentDescription = Labels.verdict(verdict)
+        },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
@@ -167,14 +172,14 @@ private fun StarsArc(count: Int, tint: Color) {
 
 @Composable
 fun verdictAccentColor(verdict: ActionVerdict): Color {
-    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val dark = LocalIsDarkTheme.current
     return when (verdict) {
-        // Rare blue, epic purple, legendary orange.
+        // Rare blue, epic purple, legendary orange (darkened on light surfaces for WCAG AA).
         ActionVerdict.WATCH_ONE_STAR -> if (dark) Color(0xFF5CA8FF) else Color(0xFF1D6FE2)
 
         ActionVerdict.WATCH_TWO_STARS -> if (dark) Color(0xFFC77DFF) else Color(0xFF7B2CBF)
 
-        ActionVerdict.WATCH_THREE_STARS -> if (dark) Color(0xFFFF922B) else Color(0xFFE65100)
+        ActionVerdict.WATCH_THREE_STARS -> if (dark) Color(0xFFFF922B) else Color(0xFFC84300)
 
         // Soft, slightly desaturated green for highlights.
         ActionVerdict.HIGHLIGHTS_ONLY -> if (dark) Color(0xFF7BB392) else Color(0xFF3D7A5A)
@@ -186,7 +191,7 @@ fun verdictAccentColor(verdict: ActionVerdict): Color {
 
 @Composable
 fun verdictContainerColor(verdict: ActionVerdict): Color {
-    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val dark = LocalIsDarkTheme.current
     return when (verdict) {
         ActionVerdict.WATCH_ONE_STAR -> if (dark) Color(0xFF102E52) else Color(0xFFDCEBFF)
         ActionVerdict.WATCH_TWO_STARS -> if (dark) Color(0xFF341852) else Color(0xFFEFDFFF)
@@ -198,7 +203,7 @@ fun verdictContainerColor(verdict: ActionVerdict): Color {
 
 @Composable
 fun onVerdictContainerColor(verdict: ActionVerdict): Color {
-    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val dark = LocalIsDarkTheme.current
     return when (verdict) {
         ActionVerdict.WATCH_ONE_STAR -> if (dark) Color(0xFF9AC9FF) else Color(0xFF0B3B78)
         ActionVerdict.WATCH_TWO_STARS -> if (dark) Color(0xFFE0B3FF) else Color(0xFF4A148C)

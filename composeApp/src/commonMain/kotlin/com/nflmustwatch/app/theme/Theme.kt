@@ -6,7 +6,12 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.unit.dp
+
+/** Whether the active [NflMustWatchTheme] is rendering in dark mode. */
+val LocalIsDarkTheme = compositionLocalOf { false }
 
 /**
  * Material 3 with an expressive bias: generous corner radii and tonal containers, which is what
@@ -27,15 +32,17 @@ fun NflMustWatchTheme(
     dynamicColor: Boolean = true,
     content: @Composable () -> Unit,
 ) {
-    val scheme: ColorScheme = dynamicColorScheme(darkTheme).takeIf { dynamicColor }
+    val scheme: ColorScheme = (if (dynamicColor) dynamicColorScheme(darkTheme) else null)
         ?: if (darkTheme) DarkColors else LightColors
 
-    MaterialTheme(
-        colorScheme = scheme,
-        shapes = AppShapes,
-        typography = MaterialTheme.typography,
-        content = content,
-    )
+    CompositionLocalProvider(LocalIsDarkTheme provides darkTheme) {
+        MaterialTheme(
+            colorScheme = scheme,
+            shapes = AppShapes,
+            typography = MaterialTheme.typography,
+            content = content,
+        )
+    }
 }
 
 /** Wallpaper-derived colours where the platform offers them, null everywhere else. */
