@@ -10,10 +10,13 @@ import com.nflmustwatch.core.model.Game
 import com.nflmustwatch.core.model.SeasonPhase
 import com.nflmustwatch.core.model.SeasonWeek
 import com.nflmustwatch.core.scoring.ActionScoreCalculator
+import com.nflmustwatch.core.suspendRunCatching
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -30,7 +33,7 @@ internal class DefaultGameRepository(
     private val clock: Clock = Clock.System,
 ) : GameRepository {
 
-    override suspend fun currentWeek(): SeasonWeek = runCatching {
+    override suspend fun currentWeek(): SeasonWeek = suspendRunCatching {
         val scoreboard = api.currentScoreboard()
         val season = scoreboard.season ?: error("no season in scoreboard")
         val number = scoreboard.week?.number ?: error("no week in scoreboard")
@@ -46,15 +49,16 @@ internal class DefaultGameRepository(
         if (!refresh && cached != null && cached.isFresh()) {
             return Result.success(cached.games.withCachedRatings())
         }
-        return runCatching {
+        val fetched = suspendRunCatching {
             val scoreboard = api.scoreboard(week)
             val games = EspnScheduleMapper.toGames(scoreboard, fallbackWeek = week)
             cache.putSchedule(week, games, clock.now())
             games.withCachedRatings()
-        }.recoverCatching { error ->
-            // Stale data beats an empty screen; only fail when there is nothing to show.
-            cached?.games?.withCachedRatings() ?: throw error
         }
+        if (fetched.isSuccess) return fetched
+        // Stale data beats an empty screen; only fail when there is nothing to show.
+        val stale = cached?.games?.withCachedRatings()
+        return if (stale != null) Result.success(stale) else fetched
     }
 
     override suspend fun rating(game: Game, refresh: Boolean): Result<RatedGame> {
@@ -63,7 +67,7 @@ internal class DefaultGameRepository(
                 return Result.success(RatedGame(game.id, it.actionScore, it.insights))
             }
         }
-        return runCatching {
+        return suspendRunCatching {
             val summary = api.summary(game.id)
             val insights = EspnInsightsMapper.toInsights(game.id, summary, game)
                 ?: error("Game ${game.id} has no box score yet")
@@ -81,11 +85,13 @@ internal class DefaultGameRepository(
         val rateable = games.filter { it.isRateable }
         if (rateable.isEmpty()) return
         val gate = Semaphore(MAX_PARALLEL_SUMMARIES)
+        val callbackMutex = Mutex()
         coroutineScope {
             rateable.map { game ->
                 async {
-                    gate.withPermit {
-                        rating(game, refresh).getOrNull()?.let { onRated(it) }
+                    val rated = gate.withPermit { rating(game, refresh).getOrNull() }
+                    if (rated != null) {
+                        callbackMutex.withLock { onRated(rated) }
                     }
                 }
             }.awaitAll()
@@ -100,7 +106,7 @@ internal class DefaultGameRepository(
         val dayStart = date.atStartOfDayIn(timeZone)
         val dayEnd = dayStart + DAY
 
-        return runCatching {
+        return suspendRunCatching {
             val games = candidateWeeks
                 .flatMap { schedule(it).getOrElse { emptyList() } }
                 .distinctBy { it.id }

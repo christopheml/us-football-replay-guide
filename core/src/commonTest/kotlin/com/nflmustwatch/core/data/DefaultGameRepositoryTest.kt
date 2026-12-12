@@ -15,12 +15,16 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.yield
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
@@ -150,5 +154,54 @@ class DefaultGameRepositoryTest {
     @Test
     fun `asks ESPN which week is current`() = runTest {
         assertEquals(week, repository(Backend()).currentWeek())
+    }
+
+    @Test
+    fun `propagates cancellation instead of swallowing it as fallback`() = runTest {
+        val cancellingClient = HttpClient(
+            MockEngine {
+                throw CancellationException("cancelled mid-request")
+            },
+        ) {
+            expectSuccess = true
+            install(ContentNegotiation) {
+                json(Json { ignoreUnknownKeys = true })
+            }
+        }
+        val repo = DefaultGameRepository(
+            api = EspnApi(cancellingClient),
+            cache = InMemoryGameDataCache(),
+        )
+        val game = repository(Backend()).schedule(week).getOrThrow().first { it.isRateable }
+
+        assertFailsWith<CancellationException> { repo.currentWeek() }
+        assertFailsWith<CancellationException> { repo.schedule(week) }
+        assertFailsWith<CancellationException> { repo.rating(game) }
+    }
+
+    @Test
+    fun `rateWeek serializes onRated callbacks across concurrent requests`() = runTest {
+        val backend = Backend()
+        val repo = repository(backend)
+        val template = repo.schedule(week).getOrThrow().first { it.isRateable }
+        val manyGames = (1..8).map { index -> template.copy(id = "game-$index") }
+
+        var activeCallbacks = 0
+        var maxConcurrentCallbacks = 0
+        val received = mutableSetOf<String>()
+
+        repo.rateWeek(manyGames) { rated ->
+            activeCallbacks++
+            if (activeCallbacks > maxConcurrentCallbacks) {
+                maxConcurrentCallbacks = activeCallbacks
+            }
+            yield()
+            delay(1)
+            received += rated.gameId
+            activeCallbacks--
+        }
+
+        assertEquals(8, received.size)
+        assertEquals(1, maxConcurrentCallbacks, "onRated must never overlap concurrently")
     }
 }
