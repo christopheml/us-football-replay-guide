@@ -1,5 +1,6 @@
 package com.nflmustwatch.core.data.cache
 
+import com.nflmustwatch.core.model.ActionScore
 import com.nflmustwatch.core.model.Game
 import com.nflmustwatch.core.model.GameInsights
 import com.nflmustwatch.core.model.InterestScore
@@ -25,8 +26,13 @@ class InMemoryGameDataCache : GameDataCache {
 
     override suspend fun rating(gameId: String): CachedRating? = mutex.withLock { ratings[gameId] }
 
-    override suspend fun putRating(gameId: String, score: InterestScore, insights: GameInsights) {
-        mutex.withLock { ratings[gameId] = CachedRating(score, insights) }
+    override suspend fun putRating(
+        gameId: String,
+        score: InterestScore,
+        insights: GameInsights,
+        actionScore: ActionScore?,
+    ) {
+        mutex.withLock { ratings[gameId] = CachedRating(score, insights, actionScore) }
     }
 
     override suspend fun allRatings(): Map<String, CachedRating> = mutex.withLock {

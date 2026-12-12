@@ -66,7 +66,10 @@ class GameDetailViewModel(
             onSuccess = { rated ->
                 _state.update {
                     it.copy(
-                        game = it.game.copy(interest = rated.score),
+                        game = it.game.copy(
+                            interest = rated.score,
+                            actionScore = rated.actionScore,
+                        ),
                         insights = rated.insights,
                         loading = false,
                         ratingFailed = false,

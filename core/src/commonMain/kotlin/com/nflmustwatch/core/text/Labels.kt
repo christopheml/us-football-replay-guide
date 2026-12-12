@@ -1,5 +1,6 @@
 package com.nflmustwatch.core.text
 
+import com.nflmustwatch.core.model.ActionVerdict
 import com.nflmustwatch.core.model.Highlight
 import com.nflmustwatch.core.model.HighlightKind
 import com.nflmustwatch.core.model.InterestCriterion
@@ -18,6 +19,15 @@ object Labels {
         InterestTier.RECOMMENDED -> "Vaut le coup"
         InterestTier.DECENT -> "Correct"
         InterestTier.SKIPPABLE -> "Zappable"
+    }
+
+    /** Spoiler-free verdict wording for the cumulative action scorer. */
+    fun verdict(verdict: ActionVerdict): String = when (verdict) {
+        ActionVerdict.WATCH_THREE_STARS -> "À voir ★★★"
+        ActionVerdict.WATCH_TWO_STARS -> "À voir ★★"
+        ActionVerdict.WATCH_ONE_STAR -> "À voir ★"
+        ActionVerdict.HIGHLIGHTS_ONLY -> "Highlights uniquement"
+        ActionVerdict.SKIP -> "À zapper"
     }
 
     fun criterion(criterion: InterestCriterion): String = when (criterion) {

@@ -103,4 +103,106 @@ class EspnInsightsMapperTest {
         assertTrue(insights.isConferenceGame)
         assertTrue(!insights.isPostseason)
     }
+
+    @Test
+    fun `extracts penalties punts passes defended fourth downs long fgs and safeties`() {
+        val payload = """
+        {
+          "header": {
+            "id": "999",
+            "competitions": [{
+              "status": { "period": 4, "type": { "state": "post", "completed": true } },
+              "competitors": [
+                { "id": "1", "homeAway": "home", "score": "19" },
+                { "id": "2", "homeAway": "away", "score": "13" }
+              ]
+            }]
+          },
+          "scoringPlays": [
+            { "type": { "text": "Field Goal Good", "abbreviation": "FG" },
+              "scoringType": { "name": "field-goal" },
+              "text": "Kicker 54 Yd Field Goal", "homeScore": 3, "awayScore": 0,
+              "period": { "number": 1 }, "clock": { "displayValue": "5:00" } },
+            { "type": { "text": "Safety", "abbreviation": "SF" },
+              "scoringType": { "name": "safety" },
+              "text": "QB sacked in end zone for a Safety", "homeScore": 5, "awayScore": 0,
+              "period": { "number": 2 }, "clock": { "displayValue": "2:00" } }
+          ],
+          "winprobability": [
+            { "homeWinPercentage": 0.50, "playId": "p1" },
+            { "homeWinPercentage": 0.60, "playId": "p2" },
+            { "homeWinPercentage": 0.70, "playId": "p3" },
+            { "homeWinPercentage": 0.75, "playId": "p4" },
+            { "homeWinPercentage": 0.85, "playId": "p5" },
+            { "homeWinPercentage": 0.96, "playId": "p6" }
+          ],
+          "drives": {
+            "previous": [{
+              "plays": [
+                { "id": "p1", "period": { "number": 1 }, "type": { "text": "Rush" }, "statYardage": 5,
+                  "start": { "down": 1, "distance": 10, "team": { "id": "1" } },
+                  "end": { "down": 2, "distance": 5, "team": { "id": "1" } } },
+                { "id": "p2", "period": { "number": 2 }, "type": { "text": "Pass Reception" }, "statYardage": 9,
+                  "start": { "down": 4, "distance": 6, "team": { "id": "1" } },
+                  "end": { "down": 1, "distance": 10, "team": { "id": "1" } } },
+                { "id": "p3", "period": { "number": 3 }, "type": { "text": "Rush" }, "statYardage": 2,
+                  "start": { "down": 4, "distance": 1, "team": { "id": "1" } },
+                  "end": { "down": 1, "distance": 10, "team": { "id": "1" } } },
+                { "id": "p4", "period": { "number": 4 }, "type": { "text": "Punt" }, "statYardage": 45,
+                  "start": { "down": 4, "distance": 8, "team": { "id": "2" } },
+                  "end": { "down": 1, "distance": 10, "team": { "id": "1" } } },
+                { "id": "p5", "period": { "number": 4 }, "type": { "text": "Pass Incompletion" }, "statYardage": 0,
+                  "start": { "down": 4, "distance": 5, "team": { "id": "2" } },
+                  "end": { "down": 1, "distance": 10, "team": { "id": "1" } } },
+                { "id": "p6", "period": { "number": 4 }, "type": { "text": "Rush" }, "statYardage": 1,
+                  "start": { "down": 1, "distance": 10, "team": { "id": "1" } },
+                  "end": { "down": 2, "distance": 9, "team": { "id": "1" } } }
+              ]
+            }]
+          },
+          "boxscore": {
+            "teams": [
+              { "statistics": [
+                { "name": "totalPenaltiesYards", "displayValue": "7-55" },
+                { "name": "fourthDownEff", "displayValue": "2-3" }
+              ] },
+              { "statistics": [
+                { "name": "totalPenaltiesYards", "displayValue": "5-40" },
+                { "name": "fourthDownEff", "displayValue": "0-2" }
+              ] }
+            ],
+            "players": [
+              { "statistics": [
+                { "name": "punting", "labels": ["NO", "YDS"], "athletes": [{ "stats": ["4", "180"] }] },
+                { "name": "defensive", "labels": ["TOT", "PD"], "athletes": [{ "stats": ["5", "3"] }] }
+              ] },
+              { "statistics": [
+                { "name": "punting", "labels": ["NO", "YDS"], "athletes": [{ "stats": ["6", "260"] }] },
+                { "name": "defensive", "labels": ["TOT", "PD"], "athletes": [{ "stats": ["4", "2"] }] }
+              ] }
+            ]
+          }
+        }
+        """.trimIndent()
+
+        val parsed = assertNotNull(
+            EspnInsightsMapper.toInsights(
+                gameId = "999",
+                summary = espnJson.decodeFromString(SummaryDto.serializer(), payload),
+                game = null,
+            ),
+        )
+
+        assertEquals(listOf(7, 5), parsed.teamPenalties)
+        assertEquals(listOf(4, 6), parsed.teamPunts)
+        assertEquals(5, parsed.passesDefended)
+        assertEquals(3, parsed.turnoversOnDowns)
+        // Only p2 (4th & 6 converted by team 1) counts; p3 is 4th & 1, p4 is a punt, p5 failed.
+        assertEquals(1, parsed.longFourthDownConversions)
+        assertEquals(1, parsed.longFieldGoals)
+        assertEquals(1, parsed.safeties)
+        // Q4 plays are p4 (0.75), p5 (0.85), p6 (0.96) -> 2/3 competitive.
+        val q4 = assertNotNull(parsed.competitiveQ4Fraction)
+        assertTrue(abs(q4 - (2.0 / 3.0)) < 0.001, "expected 2/3, got $q4")
+    }
 }

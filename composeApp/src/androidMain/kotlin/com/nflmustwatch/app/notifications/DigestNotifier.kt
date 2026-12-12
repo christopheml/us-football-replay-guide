@@ -10,6 +10,7 @@ import androidx.core.app.NotificationManagerCompat
 import com.nflmustwatch.app.MainActivity
 import com.nflmustwatch.app.R
 import com.nflmustwatch.app.ui.Strings
+import com.nflmustwatch.core.data.settings.ScoringMode
 import com.nflmustwatch.core.domain.MustWatchDigest
 import com.nflmustwatch.core.text.Labels
 
@@ -42,9 +43,13 @@ object DigestNotifier {
         if (!manager.areNotificationsEnabled()) return
 
         val lines = digest.games.map { game ->
-            val rating = game.interest?.let {
-                val value = if (it.hasPartialStats) "${it.value}*" else "${it.value}"
-                "$value · ${Labels.tier(it.tier)}"
+            val rating = when (digest.scoringMode) {
+                ScoringMode.CLASSIC -> game.interest?.let {
+                    val value = if (it.hasPartialStats) "${it.value}*" else "${it.value}"
+                    "$value · ${Labels.tier(it.tier)}"
+                }
+
+                ScoringMode.ACTION -> game.actionScore?.let { Labels.verdict(it.verdict) }
             }
             if (rating != null) "${game.matchup} · $rating" else game.matchup
         }

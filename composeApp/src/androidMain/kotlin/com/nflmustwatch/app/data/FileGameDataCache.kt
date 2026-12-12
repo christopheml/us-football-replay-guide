@@ -3,6 +3,7 @@ package com.nflmustwatch.app.data
 import com.nflmustwatch.core.data.cache.CachedRating
 import com.nflmustwatch.core.data.cache.CachedSchedule
 import com.nflmustwatch.core.data.cache.GameDataCache
+import com.nflmustwatch.core.model.ActionScore
 import com.nflmustwatch.core.model.Game
 import com.nflmustwatch.core.model.GameInsights
 import com.nflmustwatch.core.model.InterestScore
@@ -57,11 +58,20 @@ class FileGameDataCache(private val file: File) : GameDataCache {
     override suspend fun rating(gameId: String): CachedRating? =
         mutex.withLock { load().ratings[gameId] }
 
-    override suspend fun putRating(gameId: String, score: InterestScore, insights: GameInsights) {
+    override suspend fun putRating(
+        gameId: String,
+        score: InterestScore,
+        insights: GameInsights,
+        actionScore: ActionScore?,
+    ) {
         mutex.withLock {
             val current = load()
             save(
-                current.copy(ratings = current.ratings + (gameId to CachedRating(score, insights))),
+                current.copy(
+                    ratings = current.ratings + (
+                        gameId to CachedRating(score, insights, actionScore)
+                        ),
+                ),
             )
         }
     }

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -23,6 +24,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nflmustwatch.app.ui.Formatting
 import com.nflmustwatch.app.ui.Strings
+import com.nflmustwatch.core.data.settings.ScoringMode
 import com.nflmustwatch.core.model.Game
 import com.nflmustwatch.core.model.Team
 import com.nflmustwatch.core.text.Labels
@@ -41,6 +43,7 @@ fun GameCard(
     ratingInProgress: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    scoringMode: ScoringMode = ScoringMode.ACTION,
 ) {
     Card(
         modifier = modifier.fillMaxWidth().clickable(onClick = onClick),
@@ -61,7 +64,11 @@ fun GameCard(
                     TeamRow(game.away, game.result?.awayScore, revealed, showRecord)
                     TeamRow(game.home, game.result?.homeScore, revealed, showRecord)
                 }
-                RatingSlot(game = game, ratingInProgress = ratingInProgress)
+                RatingSlot(
+                    game = game,
+                    scoringMode = scoringMode,
+                    ratingInProgress = ratingInProgress,
+                )
             }
 
             HorizontalDivider(
@@ -90,13 +97,15 @@ fun GameCard(
                 )
             }
 
-            game.interest?.let { interest ->
-                Text(
-                    text = Labels.tier(interest.tier),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = tierColor(interest.tier),
-                    modifier = Modifier.padding(top = 12.dp),
-                )
+            if (scoringMode == ScoringMode.CLASSIC) {
+                game.interest?.let { interest ->
+                    Text(
+                        text = Labels.tier(interest.tier),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = tierColor(interest.tier),
+                        modifier = Modifier.padding(top = 12.dp),
+                    )
+                }
             }
         }
     }
@@ -132,14 +141,20 @@ private fun TeamRow(team: Team, score: Int?, revealed: Boolean, showRecord: Bool
 }
 
 @Composable
-private fun RatingSlot(game: Game, ratingInProgress: Boolean) {
+private fun RatingSlot(game: Game, scoringMode: ScoringMode, ratingInProgress: Boolean) {
     val interest = game.interest
+    val actionScore = game.actionScore
+
     Box(
-        modifier = Modifier.padding(start = 12.dp).size(64.dp),
+        modifier = Modifier.padding(start = 12.dp).widthIn(min = 84.dp),
         contentAlignment = Alignment.Center,
     ) {
         when {
-            interest != null -> InterestGauge(
+            scoringMode == ScoringMode.ACTION && actionScore != null -> VerdictIndicator(
+                verdict = actionScore.verdict,
+            )
+
+            scoringMode == ScoringMode.CLASSIC && interest != null -> InterestGauge(
                 value = interest.value,
                 tier = interest.tier,
                 partialStats = interest.hasPartialStats,

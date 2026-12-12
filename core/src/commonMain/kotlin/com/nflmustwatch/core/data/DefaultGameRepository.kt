@@ -6,10 +6,12 @@ import com.nflmustwatch.core.data.remote.EspnApi
 import com.nflmustwatch.core.data.remote.EspnInsightsMapper
 import com.nflmustwatch.core.data.remote.EspnScheduleMapper
 import com.nflmustwatch.core.domain.SeasonCalendar
+import com.nflmustwatch.core.model.ActionScore
 import com.nflmustwatch.core.model.Game
 import com.nflmustwatch.core.model.InterestScore
 import com.nflmustwatch.core.model.SeasonPhase
 import com.nflmustwatch.core.model.SeasonWeek
+import com.nflmustwatch.core.scoring.ActionScoreCalculator
 import com.nflmustwatch.core.scoring.InterestScoreCalculator
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -28,6 +30,7 @@ internal class DefaultGameRepository(
     private val api: EspnApi,
     private val cache: GameDataCache,
     private val calculator: InterestScoreCalculator = InterestScoreCalculator(),
+    private val actionCalculator: ActionScoreCalculator = ActionScoreCalculator(),
     private val clock: Clock = Clock.System,
 ) : GameRepository {
 
@@ -60,8 +63,10 @@ internal class DefaultGameRepository(
 
     override suspend fun rating(game: Game, refresh: Boolean): Result<RatedGame> {
         if (!refresh) {
-            cache.rating(game.id)?.let {
-                return Result.success(RatedGame(game.id, it.score, it.insights))
+            // Entries written before the action scorer existed have `actionScore == null` and lack
+            // the newer ESPN stats (punts, penalties, PD), so fall through to refresh them once.
+            cache.rating(game.id)?.takeIf { it.actionScore != null }?.let {
+                return Result.success(RatedGame(game.id, it.score, it.insights, it.actionScore))
             }
         }
         return runCatching {
@@ -69,8 +74,9 @@ internal class DefaultGameRepository(
             val insights = EspnInsightsMapper.toInsights(game.id, summary, game)
                 ?: error("Game ${game.id} has no box score yet")
             val score = calculator.score(insights)
-            cache.putRating(game.id, score, insights)
-            RatedGame(game.id, score, insights)
+            val actionScore = actionCalculator.score(insights)
+            cache.putRating(game.id, score, insights, actionScore)
+            RatedGame(game.id, score, insights, actionScore)
         }
     }
 
@@ -107,10 +113,16 @@ internal class DefaultGameRepository(
                 .distinctBy { it.id }
                 .filter { it.kickoff >= dayStart && it.kickoff < dayEnd && it.isRateable }
 
-            val rated = mutableMapOf<String, InterestScore>()
-            rateWeek(games) { rated[it.gameId] = it.score }
-            games.map { game -> game.copy(interest = rated[game.id] ?: game.interest) }
-                .sortedByDescending { it.interest?.value ?: 0 }
+            val rated = mutableMapOf<String, RatedGame>()
+            rateWeek(games) { rated[it.gameId] = it }
+            games.map { game ->
+                val entry = rated[game.id]
+                if (entry != null) {
+                    game.copy(interest = entry.score, actionScore = entry.actionScore)
+                } else {
+                    game
+                }
+            }.sortedByDescending { it.interest?.value ?: 0 }
         }
     }
 
@@ -125,7 +137,14 @@ internal class DefaultGameRepository(
 
     private suspend fun List<Game>.withCachedRatings(): List<Game> {
         val ratings = cache.allRatings()
-        return map { game -> ratings[game.id]?.let { game.copy(interest = it.score) } ?: game }
+        return map { game ->
+            val cached = ratings[game.id]?.takeIf { it.actionScore != null }
+            if (cached != null) {
+                game.copy(interest = cached.score, actionScore = cached.actionScore)
+            } else {
+                game
+            }
+        }
     }
 
     private fun CachedSchedule.isFresh(): Boolean {

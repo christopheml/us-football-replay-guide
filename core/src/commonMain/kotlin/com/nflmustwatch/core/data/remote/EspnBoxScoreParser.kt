@@ -27,6 +27,35 @@ internal object EspnBoxScoreParser {
         }
         .maxOrNull()
 
+    /** Punts per team from the `punting` player box score table, or null when absent. */
+    fun teamPunts(summary: SummaryDto): List<Int>? {
+        val blocks = summary.boxscore?.players.orEmpty()
+        val hasPuntingTable = blocks.any { block ->
+            block.statistics.any { it.name.equals("punting", ignoreCase = true) }
+        }
+        if (!hasPuntingTable) return null
+        return blocks.map { block ->
+            block.statistics
+                .filter { it.name.equals("punting", ignoreCase = true) }
+                .sumOf { group ->
+                    group.athletes.sumOf { it.number(group, "NO")?.toInt() ?: 0 }
+                }
+        }
+    }
+
+    /** Total passes defended (including batted balls) across both defenses, or null when absent. */
+    fun passesDefended(summary: SummaryDto): Int? {
+        val groups = summary.boxscore?.players.orEmpty()
+            .flatMap { block ->
+                block.statistics.filter { it.name.equals("defensive", ignoreCase = true) }
+            }
+            .filter { group -> group.labels.any { it.equals("PD", ignoreCase = true) } }
+        if (groups.isEmpty()) return null
+        return groups.sumOf { group ->
+            group.athletes.sumOf { it.number(group, "PD")?.toInt() ?: 0 }
+        }
+    }
+
     /** At most one line per player, his best. */
     fun standoutPerformances(summary: SummaryDto): List<StandoutPerformance> =
         summary.boxscore?.players.orEmpty().flatMap { block ->

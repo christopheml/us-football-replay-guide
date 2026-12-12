@@ -1,5 +1,6 @@
 package com.nflmustwatch.core.data
 
+import com.nflmustwatch.core.model.ActionScore
 import com.nflmustwatch.core.model.Game
 import com.nflmustwatch.core.model.GameInsights
 import com.nflmustwatch.core.model.InterestScore
@@ -30,4 +31,9 @@ interface GameRepository {
     suspend fun ratedGamesOn(date: LocalDate, timeZone: TimeZone): Result<List<Game>>
 }
 
-data class RatedGame(val gameId: String, val score: InterestScore, val insights: GameInsights)
+data class RatedGame(
+    val gameId: String,
+    val score: InterestScore,
+    val insights: GameInsights,
+    val actionScore: ActionScore? = null,
+)

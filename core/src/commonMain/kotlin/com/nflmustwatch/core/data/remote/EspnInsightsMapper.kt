@@ -81,6 +81,27 @@ internal object EspnInsightsMapper {
             isConferenceGame =
             game?.isConferenceGame ?: competition?.conferenceCompetition ?: false,
             bothTeamsWinning = game?.let { hasWinningRecord(it) } ?: false,
+            teamPenalties = teamStats.mapNotNull { team ->
+                // Reported as `Penalties-Yards`, e.g. `7-50`.
+                team.statValue("totalPenaltiesYards")
+                    ?.substringBefore('-')?.trim()?.toIntOrNull()
+            }.takeIf { it.isNotEmpty() },
+            teamPunts = EspnBoxScoreParser.teamPunts(summary),
+            passesDefended = EspnBoxScoreParser.passesDefended(summary),
+            turnoversOnDowns = teamStats.mapNotNull { team ->
+                // Reported as `Made-Attempted`, e.g. `2-3`.
+                team.statValue("fourthDownEff")?.let(::parseEfficiency)
+            }.takeIf { it.isNotEmpty() }?.sumOf { (made, attempted) ->
+                (attempted - made).coerceAtLeast(0)
+            },
+            longFourthDownConversions = plays
+                .takeIf { list -> list.any { it.start?.down != null } }
+                ?.count { it.isLongFourthDownConversion() },
+            longFieldGoals = scoringPlays.takeIf { it.isNotEmpty() }?.count {
+                it.isFieldGoal() && (yardsOf(it.text) ?: 0) >= LONG_FIELD_GOAL_YARDS
+            },
+            safeties = scoringPlays.takeIf { it.isNotEmpty() }?.count { it.isSafety() },
+            competitiveQ4Fraction = competitiveQ4Fraction(summary, plays),
         )
     }
 
@@ -152,10 +173,60 @@ internal object EspnInsightsMapper {
         }.maxOrNull()
     }
 
+    /**
+     * Share of Q4/OT win-probability samples still inside 10%..90%. Uses `playId` to match plays
+     * to their period when available, falling back to `secondsLeft` or the final quarter of samples.
+     */
+    private fun competitiveQ4Fraction(summary: SummaryDto, plays: List<PlayDto>): Double? {
+        val samples = summary.winprobability
+        if (samples.size < MIN_WIN_PROBABILITY_SAMPLES) return null
+
+        val periodByPlayId = buildMap {
+            plays.forEach { play ->
+                val id = play.id ?: return@forEach
+                val period = play.period?.number ?: return@forEach
+                put(id, period)
+            }
+        }
+        val byPlayId = samples.filter { sample ->
+            val period = sample.playId?.let { periodByPlayId[it] } ?: return@filter false
+            period >= 4
+        }
+        val q4Samples = when {
+            byPlayId.isNotEmpty() -> byPlayId
+            samples.any { it.secondsLeft > 0 } -> samples.filter { it.secondsLeft in 0..900 }
+            else -> samples.takeLast((samples.size / 4).coerceAtLeast(1))
+        }
+        if (q4Samples.isEmpty()) return null
+        val competitive = q4Samples.count {
+            it.homeWinPercentage in COMPETITIVE_WIN_PROB_MIN..COMPETITIVE_WIN_PROB_MAX
+        }
+        return competitive.toDouble() / q4Samples.size
+    }
+
+    private fun parseEfficiency(raw: String): Pair<Int, Int>? {
+        val separator = if ('-' in raw) '-' else '/'
+        val parts = raw.split(separator)
+        if (parts.size != 2) return null
+        val made = parts[0].trim().toIntOrNull() ?: return null
+        val attempted = parts[1].trim().toIntOrNull() ?: return null
+        return made to attempted
+    }
+
     private fun ScoringPlayDto.isTouchdown(): Boolean =
         scoringType?.name?.equals("touchdown", ignoreCase = true) == true ||
             type?.abbreviation.equals("TD", ignoreCase = true) ||
             type?.text?.contains("Touchdown", ignoreCase = true) == true
+
+    private fun ScoringPlayDto.isFieldGoal(): Boolean =
+        scoringType?.name?.equals("field-goal", ignoreCase = true) == true ||
+            type?.abbreviation.equals("FG", ignoreCase = true) ||
+            type?.text?.contains("Field Goal", ignoreCase = true) == true
+
+    private fun ScoringPlayDto.isSafety(): Boolean =
+        scoringType?.name?.equals("safety", ignoreCase = true) == true ||
+            type?.abbreviation.equals("SF", ignoreCase = true) ||
+            type?.text?.contains("Safety", ignoreCase = true) == true
 
     private fun ScoringPlayDto.isReturn(): Boolean {
         val haystack = listOfNotNull(type?.text, text).joinToString(" ").lowercase()
@@ -174,6 +245,20 @@ internal object EspnInsightsMapper {
         if (statYardage < yards) return false
         val label = type?.text?.lowercase() ?: return false
         return NON_SCRIMMAGE_PLAY_KEYWORDS.none { it in label }
+    }
+
+    private fun PlayDto.isLongFourthDownConversion(): Boolean {
+        if (isPenalty || isTurnover) return false
+        val down = start?.down ?: return false
+        val distance = start.distance ?: return false
+        if (down != 4 || distance <= LONG_FOURTH_DOWN_MIN_YARDS) return false
+        val label = type?.text?.lowercase() ?: return false
+        if (NON_SCRIMMAGE_PLAY_KEYWORDS.any { it in label }) return false
+        if (scoringPlay) return true
+        val sameTeam = start.team?.id != null &&
+            start.team.id.isNotEmpty() &&
+            start.team.id == end?.team?.id
+        return end?.down == 1 && (sameTeam || statYardage >= distance)
     }
 
     /** `1:23` -> 83 seconds. */
@@ -212,8 +297,12 @@ internal object EspnInsightsMapper {
     )
 
     private const val LONG_TOUCHDOWN_YARDS = 40
+    private const val LONG_FIELD_GOAL_YARDS = 50
+    private const val LONG_FOURTH_DOWN_MIN_YARDS = 2
     private const val BIG_PLAY_YARDS = 30
     private const val EXPLOSIVE_PLAY_YARDS = 20
     private const val FINAL_MINUTES_SECONDS = 120
     private const val MIN_WIN_PROBABILITY_SAMPLES = 5
+    private const val COMPETITIVE_WIN_PROB_MIN = 0.10
+    private const val COMPETITIVE_WIN_PROB_MAX = 0.90
 }

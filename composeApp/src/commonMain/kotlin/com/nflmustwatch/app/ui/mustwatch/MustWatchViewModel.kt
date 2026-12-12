@@ -72,9 +72,13 @@ class MustWatchViewModel(
             repository.rateWeek(games, refresh = false) { rated ->
                 _state.update { state ->
                     val updated = state.games.map { game ->
-                        if (game.id == rated.gameId) game.copy(interest = rated.score) else game
+                        if (game.id == rated.gameId) {
+                            game.copy(interest = rated.score, actionScore = rated.actionScore)
+                        } else {
+                            game
+                        }
                     }
-                    state.copy(games = updated.sortedByDescending { it.interest?.value ?: -1 })
+                    state.copy(games = updated)
                 }
             }
             _state.update { it.copy(loading = false) }

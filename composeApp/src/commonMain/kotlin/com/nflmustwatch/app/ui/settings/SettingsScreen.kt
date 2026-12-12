@@ -3,6 +3,8 @@ package com.nflmustwatch.app.ui.settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -12,6 +14,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -30,9 +33,11 @@ import com.nflmustwatch.app.platform.RequestDigestPermission
 import com.nflmustwatch.app.ui.AppIcons
 import com.nflmustwatch.app.ui.Formatting
 import com.nflmustwatch.app.ui.Strings
+import com.nflmustwatch.core.data.settings.ActionDigestMinimum
+import com.nflmustwatch.core.data.settings.ScoringMode
 import kotlin.math.roundToInt
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(
     viewModel: SettingsViewModel,
@@ -73,6 +78,27 @@ fun SettingsScreen(
             }
 
             SettingCard {
+                Text(Strings.settingsScoringTitle, style = MaterialTheme.typography.titleMedium)
+                Text(
+                    text = Strings.settingsScoringSubtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    listOf(ScoringMode.ACTION, ScoringMode.CLASSIC).forEach { mode ->
+                        FilterChip(
+                            selected = settings.scoringMode == mode,
+                            onClick = { viewModel.setScoringMode(mode) },
+                            label = { Text(Strings.scoringModeLabel(mode)) },
+                        )
+                    }
+                }
+            }
+
+            SettingCard {
                 SwitchRow(
                     title = Strings.settingsDigestTitle,
                     subtitle = Strings.settingsDigestSubtitle,
@@ -89,17 +115,48 @@ fun SettingsScreen(
                         steps = 6,
                         onChange = { viewModel.setDigestHour(it.roundToInt()) },
                     )
-                    LabelledSlider(
-                        title = Strings.settingsThreshold,
-                        subtitle = Strings.settingsThresholdSubtitle,
-                        value = settings.digestThreshold.toString(),
-                        position = settings.digestThreshold.toFloat(),
-                        range = 30f..90f,
-                        // Unstepped, so the default can sit on a tier floor that is not a
-                        // multiple of five.
-                        steps = 0,
-                        onChange = { viewModel.setThreshold(it.roundToInt()) },
-                    )
+                    when (settings.scoringMode) {
+                        ScoringMode.CLASSIC -> LabelledSlider(
+                            title = Strings.settingsThreshold,
+                            subtitle = Strings.settingsThresholdSubtitle,
+                            value = settings.digestThreshold.toString(),
+                            position = settings.digestThreshold.toFloat(),
+                            range = 30f..90f,
+                            // Unstepped, so the default can sit on a tier floor that is not a
+                            // multiple of five.
+                            steps = 0,
+                            onChange = { viewModel.setThreshold(it.roundToInt()) },
+                        )
+
+                        ScoringMode.ACTION -> Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Text(
+                                text = Strings.settingsActionThreshold,
+                                style = MaterialTheme.typography.bodyLarge,
+                            )
+                            Text(
+                                text = Strings.settingsActionThresholdSubtitle,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                ActionDigestMinimum.entries.forEach { option ->
+                                    FilterChip(
+                                        selected = settings.actionDigestMinimum == option,
+                                        onClick = { viewModel.setActionDigestMinimum(option) },
+                                        label = {
+                                            Text(Strings.actionDigestMinimumLabel(option))
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
 

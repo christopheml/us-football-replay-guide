@@ -98,6 +98,7 @@ internal data class WinProbabilityDto(
     val homeWinPercentage: Double = 0.0,
     val tiePercentage: Double = 0.0,
     val secondsLeft: Int = 0,
+    @Serializable(with = FlexibleStringSerializer::class) val playId: String? = null,
 )
 
 @Serializable
@@ -108,10 +109,27 @@ internal data class DriveDto(val plays: List<PlayDto> = emptyList())
 
 @Serializable
 internal data class PlayDto(
+    @Serializable(with = FlexibleStringSerializer::class) val id: String? = null,
     val type: PlayTypeDto? = null,
     val text: String? = null,
     val statYardage: Int = 0,
     val scoringPlay: Boolean = false,
+    val isPenalty: Boolean = false,
+    val isTurnover: Boolean = false,
     val period: PeriodDto? = null,
     val clock: ClockDto? = null,
+    val start: PlaySpotDto? = null,
+    val end: PlaySpotDto? = null,
+)
+
+@Serializable
+internal data class PlaySpotDto(
+    val down: Int? = null,
+    val distance: Int? = null,
+    val team: PlayTeamRefDto? = null,
+)
+
+@Serializable
+internal data class PlayTeamRefDto(
+    @Serializable(with = FlexibleStringSerializer::class) val id: String = "",
 )

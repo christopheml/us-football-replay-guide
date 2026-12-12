@@ -58,4 +58,20 @@ data class GameInsights(
     val isConferenceGame: Boolean = false,
     /** Both teams had a winning record going into the game. */
     val bothTeamsWinning: Boolean = false,
+    /** Accepted penalties per team (e.g. `[7, 10]`). */
+    val teamPenalties: List<Int>? = null,
+    /** Punts per team (e.g. `[4, 5]`). */
+    val teamPunts: List<Int>? = null,
+    /** Passes defended (including batted balls) across both defenses. */
+    val passesDefended: Int? = null,
+    /** Failed 4th-down conversion attempts across both teams (turnovers on downs). */
+    val turnoversOnDowns: Int? = null,
+    /** Successful 4th-down conversions with more than 2 yards to go. */
+    val longFourthDownConversions: Int? = null,
+    /** Made field goals of 50+ yards. */
+    val longFieldGoals: Int? = null,
+    /** Safeties scored in the game. */
+    val safeties: Int? = null,
+    /** Share (0.0..1.0) of Q4/OT win-probability samples staying inside 10%..90%. */
+    val competitiveQ4Fraction: Double? = null,
 )

@@ -39,13 +39,22 @@ import com.nflmustwatch.app.ui.Strings
 import com.nflmustwatch.app.ui.components.HighlightChips
 import com.nflmustwatch.app.ui.components.InterestGauge
 import com.nflmustwatch.app.ui.components.TeamCrest
+import com.nflmustwatch.app.ui.components.VerdictIndicator
 import com.nflmustwatch.app.ui.components.onTierContainerColor
+import com.nflmustwatch.app.ui.components.onVerdictContainerColor
 import com.nflmustwatch.app.ui.components.tierContainerColor
+import com.nflmustwatch.app.ui.components.verdictAccentColor
+import com.nflmustwatch.app.ui.components.verdictContainerColor
+import com.nflmustwatch.core.data.settings.ScoringMode
+import com.nflmustwatch.core.model.ActionScore
+import com.nflmustwatch.core.model.ActionScoreLine
 import com.nflmustwatch.core.model.CriterionScore
 import com.nflmustwatch.core.model.Game
 import com.nflmustwatch.core.model.GameInsights
 import com.nflmustwatch.core.model.Team
 import com.nflmustwatch.core.text.Labels
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -82,12 +91,21 @@ fun GameDetailScreen(
             Header(game = game, revealed = state.revealed)
 
             if (game.isRateable) {
-                RatingCard(
-                    game = game,
-                    loading = state.loading,
-                    revealed = state.revealed,
-                    onToggleReveal = viewModel::toggleReveal,
-                )
+                when (state.settings.scoringMode) {
+                    ScoringMode.CLASSIC -> RatingCard(
+                        game = game,
+                        loading = state.loading,
+                        revealed = state.revealed,
+                        onToggleReveal = viewModel::toggleReveal,
+                    )
+
+                    ScoringMode.ACTION -> ActionRatingCard(
+                        game = game,
+                        loading = state.loading,
+                        revealed = state.revealed,
+                        onToggleReveal = viewModel::toggleReveal,
+                    )
+                }
             }
 
             if (ratingFailed) {
@@ -245,6 +263,149 @@ private fun RatingCard(
 }
 
 @Composable
+private fun ActionRatingCard(
+    game: Game,
+    loading: Boolean,
+    revealed: Boolean,
+    onToggleReveal: () -> Unit,
+) {
+    val actionScore = game.actionScore
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(
+            containerColor = actionScore?.let { verdictContainerColor(it.verdict) }
+                ?: MaterialTheme.colorScheme.surfaceContainerLow,
+            contentColor = actionScore?.let { onVerdictContainerColor(it.verdict) }
+                ?: MaterialTheme.colorScheme.onSurface,
+        ),
+    ) {
+        Column(
+            modifier = Modifier.padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(Strings.rating, style = MaterialTheme.typography.labelLarge)
+                    Text(
+                        text = actionScore?.let { Labels.verdict(it.verdict) }
+                            ?: if (loading) Strings.ratingPending else Strings.notRatedYet,
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+                if (actionScore != null) {
+                    VerdictIndicator(
+                        verdict = actionScore.verdict,
+                        color = verdictAccentColor(actionScore.verdict),
+                        showLabel = false,
+                        modifier = Modifier.padding(start = 12.dp),
+                    )
+                } else if (loading) {
+                    CircularProgressIndicator(modifier = Modifier.size(28.dp), strokeWidth = 3.dp)
+                }
+            }
+
+            // Everything numeric or explanatory stays hidden until the user reveals the score.
+            if (revealed && actionScore != null) {
+                ActionBreakdown(actionScore)
+            }
+
+            FilledTonalButton(onClick = onToggleReveal) {
+                Icon(
+                    imageVector = if (revealed) AppIcons.EyeOff else AppIcons.Eye,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+                Text(
+                    text = if (revealed) Strings.hideScore else Strings.revealScore,
+                    modifier = Modifier.padding(start = 8.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ActionBreakdown(score: ActionScore) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(Strings.actionBreakdownTitle, style = MaterialTheme.typography.titleSmall)
+        Text(
+            text = "Score : ${formatOneDecimal(score.value)}  " +
+                "(+${formatOneDecimal(score.positivePoints)} · " +
+                "−${formatOneDecimal(score.negativePoints)} · " +
+                "×${formatTwoDecimals(score.suspenseMultiplier)})",
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.SemiBold,
+        )
+        if (score.cappedByBlowout) {
+            Text(
+                text = Strings.actionBlowoutCapped,
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+        if (score.positiveLines.isNotEmpty()) {
+            Text(
+                text = Strings.actionPositivesTitle,
+                style = MaterialTheme.typography.labelMedium,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+            score.positiveLines.forEach { line ->
+                ActionLineRow(line = line, prefix = "+")
+            }
+        }
+        if (score.negativeLines.isNotEmpty()) {
+            Text(
+                text = Strings.actionNegativesTitle,
+                style = MaterialTheme.typography.labelMedium,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+            score.negativeLines.forEach { line ->
+                ActionLineRow(line = line, prefix = "−")
+            }
+        }
+        if (score.missingSignals.isNotEmpty()) {
+            Text(
+                text = Strings.missingActionSignals(score.missingSignals),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ActionLineRow(line: ActionScoreLine, prefix: String) {
+    Row(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = "${line.count} ${line.label}",
+            style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.weight(1f),
+        )
+        Text(
+            text = "$prefix${formatOneDecimal(line.points)}",
+            style = MaterialTheme.typography.bodySmall,
+            fontWeight = FontWeight.Medium,
+        )
+    }
+}
+
+private fun formatOneDecimal(value: Double): String {
+    val tenths = (value * 10.0).roundToInt()
+    val sign = if (tenths < 0) "-" else ""
+    val absTenths = abs(tenths)
+    return "$sign${absTenths / 10}.${absTenths % 10}"
+}
+
+private fun formatTwoDecimals(value: Double): String {
+    val hundredths = (value * 100.0).roundToInt()
+    val sign = if (hundredths < 0) "-" else ""
+    val absHundredths = abs(hundredths)
+    val frac = (absHundredths % 100).toString().padStart(2, '0')
+    return "$sign${absHundredths / 100}.$frac"
+}
+
+@Composable
 private fun CriterionBar(criterion: CriterionScore) {
     Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
         Row(modifier = Modifier.fillMaxWidth()) {
@@ -275,6 +436,15 @@ private fun StatsCard(insights: GameInsights) {
         insights.bigPlays?.let { add("Actions 30+ yds" to it.toString()) }
         insights.sacks?.let { add("Sacks" to it.toString()) }
         insights.turnovers?.let { add("Turnovers" to it.toString()) }
+        insights.passesDefended?.let { add("Passes défendues" to it.toString()) }
+        insights.teamPunts?.let { add("Punts" to it.joinToString(" / ")) }
+        insights.teamPenalties?.let { add("Fautes" to it.joinToString(" / ")) }
+        insights.turnoversOnDowns?.takeIf { it > 0 }?.let { add("Arrêts 4e" to it.toString()) }
+        insights.longFourthDownConversions?.takeIf { it > 0 }?.let {
+            add("4e >2y conv." to it.toString())
+        }
+        insights.longFieldGoals?.takeIf { it > 0 }?.let { add("FG 50+ yds" to it.toString()) }
+        insights.safeties?.takeIf { it > 0 }?.let { add("Safeties" to it.toString()) }
         add("Changements de leader" to insights.leadChanges.toString())
         if (insights.largestComeback >
             0

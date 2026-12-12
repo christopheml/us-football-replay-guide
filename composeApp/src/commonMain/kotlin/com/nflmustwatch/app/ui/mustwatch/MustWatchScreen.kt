@@ -19,6 +19,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.nflmustwatch.app.ui.Strings
 import com.nflmustwatch.app.ui.components.GameCard
+import com.nflmustwatch.core.data.settings.ScoringMode
 import com.nflmustwatch.core.model.Game
 
 @Composable
@@ -29,7 +30,27 @@ fun MustWatchScreen(
     contentPadding: PaddingValues = PaddingValues(0.dp),
 ) {
     val state by viewModel.state.collectAsState()
-    val ranked = state.games.filter { (it.interest?.value ?: 0) > 0 }
+    val scoringMode = state.settings.scoringMode
+    val ranked = when (scoringMode) {
+        ScoringMode.CLASSIC ->
+            state.games
+                .filter { (it.interest?.value ?: 0) > 0 }
+                .sortedByDescending { it.interest?.value ?: -1 }
+
+        ScoringMode.ACTION ->
+            state.games
+                .filter { it.actionScore?.verdict?.isWatchable == true }
+                .sortedWith(
+                    compareBy<Game> { it.actionScore?.verdict?.ordinal ?: Int.MAX_VALUE }
+                        .thenByDescending { game ->
+                            // Keep star-rated games ordered best first, and order "Highlights
+                            // uniquement" by kickoff so no numeric nuance leaks among highlights.
+                            val score = game.actionScore
+                            if (score != null && score.verdict.isFullWatch) score.value else 0.0
+                        }
+                        .thenByDescending { it.kickoff },
+                )
+    }
 
     when {
         state.loading && ranked.isEmpty() -> Box(
@@ -64,6 +85,7 @@ fun MustWatchScreen(
                     revealed = state.settings.isRevealed(game.id),
                     ratingInProgress = state.loading,
                     onClick = { onGameClick(game) },
+                    scoringMode = scoringMode,
                 )
             }
         }

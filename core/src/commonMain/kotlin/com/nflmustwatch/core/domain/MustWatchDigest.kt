@@ -2,6 +2,7 @@ package com.nflmustwatch.core.domain
 
 import com.nflmustwatch.core.data.GameRepository
 import com.nflmustwatch.core.data.settings.AppPreferences
+import com.nflmustwatch.core.data.settings.ScoringMode
 import com.nflmustwatch.core.model.Game
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -33,9 +34,32 @@ class MustWatchDigest(
     ): Digest {
         val settings = preferences.current()
         val games = repository.ratedGamesOn(date, timeZone).getOrElse { emptyList() }
-        val picks = games
-            .filter { (it.interest?.value ?: 0) >= settings.digestThreshold }
-            .sortedByDescending { it.interest?.value ?: 0 }
+        val filtered = when (settings.scoringMode) {
+            ScoringMode.CLASSIC ->
+                games
+                    .filter { (it.interest?.value ?: 0) >= settings.digestThreshold }
+                    .sortedByDescending { it.interest?.value ?: 0 }
+
+            ScoringMode.ACTION ->
+                games
+                    .filter { game ->
+                        game.actionScore?.verdict?.let {
+                            settings.actionDigestMinimum.matches(it)
+                        } == true
+                    }
+                    .sortedWith(
+                        compareBy<Game> { it.actionScore?.verdict?.ordinal ?: Int.MAX_VALUE }
+                            .thenByDescending { game ->
+                                if (game.actionScore?.verdict?.isFullWatch == true) {
+                                    game.actionScore.value
+                                } else {
+                                    0.0
+                                }
+                            }
+                            .thenByDescending { it.kickoff },
+                    )
+        }
+        val picks = filtered
             // Drop everything that could spoil a game: the score, and the season records, which
             // give the winner away just as surely.
             .map {
@@ -45,7 +69,13 @@ class MustWatchDigest(
                     away = it.away.copy(record = null),
                 )
             }
-        return Digest(date = date, generatedOn = date, games = picks, allGamesPlayed = games.size)
+        return Digest(
+            date = date,
+            generatedOn = date,
+            games = picks,
+            allGamesPlayed = games.size,
+            scoringMode = settings.scoringMode,
+        )
     }
 
     data class Digest(
@@ -54,6 +84,7 @@ class MustWatchDigest(
         /** Games above the user's threshold, best first. Never carries revealed scores. */
         val games: List<Game>,
         val allGamesPlayed: Int,
+        val scoringMode: ScoringMode = ScoringMode.ACTION,
     ) {
         val isEmpty: Boolean get() = games.isEmpty()
         val best: Game? get() = games.firstOrNull()

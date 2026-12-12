@@ -1,5 +1,7 @@
 package com.nflmustwatch.app.ui
 
+import com.nflmustwatch.core.data.settings.ActionDigestMinimum
+import com.nflmustwatch.core.data.settings.ScoringMode
 import com.nflmustwatch.core.model.InterestCriterion
 import com.nflmustwatch.core.model.SeasonPhase
 import com.nflmustwatch.core.model.SeasonWeek
@@ -39,6 +41,9 @@ object Strings {
     const val settingsSpoilerTitle = "Sans spoiler"
     const val settingsSpoilerSubtitle =
         "Masque les scores et les résultats tant que vous ne les demandez pas."
+    const val settingsScoringTitle = "Système de notation"
+    const val settingsScoringSubtitle =
+        "Choisissez entre le scoring par actions (À voir ★ / Highlights) et la note classique /100."
     const val settingsDigestTitle = "Notification du matin"
     const val settingsDigestSubtitle =
         "Un résumé des matchs de la veille qui valent le coup, sans révéler les scores."
@@ -46,10 +51,32 @@ object Strings {
     const val settingsThreshold = "Seuil d'intérêt"
     const val settingsThresholdSubtitle =
         "Score minimum pour qu'un match apparaisse dans la notification."
+    const val settingsActionThreshold = "Palier minimum"
+    const val settingsActionThresholdSubtitle =
+        "Verdict minimum pour qu'un match apparaisse dans la notification."
     const val settingsAbout = "Données : ESPN. Les notes sont calculées sur l'appareil."
 
     const val breakdownTitle = "Détail de la note"
+    const val actionBreakdownTitle = "Détail du scoring"
+    const val actionPositivesTitle = "Actions positives"
+    const val actionNegativesTitle = "Pénalités"
+    const val actionBlowoutCapped = "Plafonné en highlights (match non disputé jusqu'au bout)"
     const val revealedHighlightsTitle = "Faits marquants"
+
+    fun scoringModeLabel(mode: ScoringMode): String = when (mode) {
+        ScoringMode.ACTION -> "Actions (★ / Highlights)"
+        ScoringMode.CLASSIC -> "Classique (/100)"
+    }
+
+    fun actionDigestMinimumLabel(minimum: ActionDigestMinimum): String = when (minimum) {
+        ActionDigestMinimum.THREE_STARS -> "À voir ★★★"
+        ActionDigestMinimum.TWO_STARS -> "À voir ★★+"
+        ActionDigestMinimum.ONE_STAR -> "À voir ★+"
+        ActionDigestMinimum.HIGHLIGHTS -> "Highlights inclus"
+    }
+
+    fun missingActionSignals(signals: List<String>): String =
+        "Données ESPN absentes pour : ${signals.joinToString(", ")}."
     const val gameInfoTitle = "Informations"
     const val venueLabel = "Stade"
     const val broadcastLabel = "Diffusion"

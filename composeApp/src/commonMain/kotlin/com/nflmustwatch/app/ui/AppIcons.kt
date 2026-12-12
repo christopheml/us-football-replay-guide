@@ -47,6 +47,39 @@ internal object AppIcons {
         }
     }
 
+    val Bolt: ImageVector by lazy {
+        filledIcon("Bolt") {
+            moveTo(13.5f, 2f)
+            lineTo(5f, 13.5f)
+            lineTo(11.2f, 13.5f)
+            lineTo(10.5f, 22f)
+            lineTo(19f, 10.5f)
+            lineTo(12.8f, 10.5f)
+            close()
+        }
+    }
+
+    val ThumbDown: ImageVector by lazy {
+        filledIcon("ThumbDown") {
+            moveTo(18f, 4f)
+            lineTo(21f, 4f)
+            lineTo(21f, 14f)
+            lineTo(18f, 14f)
+            close()
+            moveTo(16f, 4f)
+            lineTo(7.2f, 4f)
+            curveTo(6.1f, 4f, 5.2f, 4.7f, 4.9f, 5.7f)
+            lineTo(3.1f, 11.4f)
+            curveTo(2.7f, 12.7f, 3.7f, 14f, 5f, 14f)
+            lineTo(10.4f, 14f)
+            lineTo(9.5f, 18.6f)
+            curveTo(9.3f, 19.6f, 10.1f, 20.5f, 11.1f, 20.5f)
+            curveTo(11.7f, 20.5f, 12.2f, 20.2f, 12.6f, 19.7f)
+            lineTo(16f, 14.5f)
+            close()
+        }
+    }
+
     val Sliders: ImageVector by lazy {
         strokeIcon("Sliders") {
             moveTo(4f, 6.5f)

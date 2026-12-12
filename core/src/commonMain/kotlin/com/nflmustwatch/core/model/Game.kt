@@ -20,6 +20,8 @@ data class Game(
     val result: GameResult? = null,
     /** Null for games that have not been rated yet (not finished, or still loading). */
     val interest: InterestScore? = null,
+    /** Alternative cumulative action score; only [ActionScore.verdict] is spoiler-free. */
+    val actionScore: ActionScore? = null,
 ) {
     /** `SF @ SEA`, the spoiler-free way to name a game. */
     val matchup: String get() = "${away.abbreviation} @ ${home.abbreviation}"
