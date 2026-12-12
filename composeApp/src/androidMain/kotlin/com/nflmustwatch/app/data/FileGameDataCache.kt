@@ -7,13 +7,19 @@ import com.nflmustwatch.core.model.ActionScore
 import com.nflmustwatch.core.model.Game
 import com.nflmustwatch.core.model.GameInsights
 import com.nflmustwatch.core.model.SeasonWeek
+import com.nflmustwatch.core.suspendRunCatching
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
+import java.io.FileOutputStream
+import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import kotlin.time.Instant
 
 /**
@@ -86,13 +92,17 @@ class FileGameDataCache(private val file: File) : GameDataCache {
     private suspend fun load(): Snapshot {
         snapshot?.let { return it }
         val loaded = withContext(Dispatchers.IO) {
-            runCatching {
+            suspendRunCatching {
                 if (file.exists()) {
                     json.decodeFromString(Snapshot.serializer(), file.readText())
                 } else {
                     Snapshot()
                 }
-            }.getOrElse { Snapshot() }
+            }.getOrElse {
+                // Corrupt or incompatible cache file: drop it so we recover cleanly on next save.
+                file.delete()
+                Snapshot()
+            }
         }
         snapshot = loaded
         return loaded
@@ -100,10 +110,34 @@ class FileGameDataCache(private val file: File) : GameDataCache {
 
     private suspend fun save(updated: Snapshot) {
         snapshot = updated
-        withContext(Dispatchers.IO) {
-            runCatching {
-                file.parentFile?.mkdirs()
-                file.writeText(json.encodeToString(Snapshot.serializer(), updated))
+        val encoded = json.encodeToString(Snapshot.serializer(), updated).encodeToByteArray()
+        withContext(NonCancellable + Dispatchers.IO) {
+            suspendRunCatching {
+                val parent = file.parentFile ?: File(".")
+                parent.mkdirs()
+                val tmp = File.createTempFile("game-cache-", ".tmp", parent)
+                try {
+                    FileOutputStream(tmp).use { stream ->
+                        stream.write(encoded)
+                        stream.fd.sync()
+                    }
+                    try {
+                        Files.move(
+                            tmp.toPath(),
+                            file.toPath(),
+                            StandardCopyOption.ATOMIC_MOVE,
+                            StandardCopyOption.REPLACE_EXISTING,
+                        )
+                    } catch (_: AtomicMoveNotSupportedException) {
+                        Files.move(
+                            tmp.toPath(),
+                            file.toPath(),
+                            StandardCopyOption.REPLACE_EXISTING,
+                        )
+                    }
+                } finally {
+                    if (tmp.exists()) tmp.delete()
+                }
             }
         }
     }

@@ -9,6 +9,7 @@ import com.nflmustwatch.app.data.TeamLogoLoader
 import com.nflmustwatch.app.notifications.DigestNotifier
 import com.nflmustwatch.app.notifications.DigestScheduler
 import com.nflmustwatch.core.CoreFactory
+import com.nflmustwatch.core.suspendRunCatching
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -23,7 +24,12 @@ class NflMustWatchApplication : Application() {
         AndroidAppContext.install(this)
 
         val preferences = DataStoreAppPreferences(this)
-        val cache = FileGameDataCache(filesDir.resolve("game-cache.json"))
+        val cacheFile = noBackupFilesDir.resolve("game-cache.json")
+        val legacyCacheFile = filesDir.resolve("game-cache.json")
+        if (!cacheFile.exists() && legacyCacheFile.exists()) {
+            legacyCacheFile.renameTo(cacheFile)
+        }
+        val cache = FileGameDataCache(cacheFile)
         val logoCache = FileLogoDiskCache(cacheDir.resolve("team-logos"))
         AppServices.install(
             AppGraph(
@@ -37,7 +43,11 @@ class NflMustWatchApplication : Application() {
         )
 
         DigestNotifier.createChannel(this)
-        scope.launch { DigestScheduler.sync(this@NflMustWatchApplication, preferences.current()) }
+        scope.launch {
+            suspendRunCatching {
+                DigestScheduler.sync(this@NflMustWatchApplication, preferences.current())
+            }
+        }
     }
 }
 

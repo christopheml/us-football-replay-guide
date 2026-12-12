@@ -1,14 +1,18 @@
 package com.nflmustwatch.app.data
 
+import com.nflmustwatch.core.suspendRunCatching
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 
 /** Stores downloaded team logo bytes inside Android's app cache directory. */
 class FileLogoDiskCache(private val directory: File) : LogoDiskCache {
 
     override suspend fun read(url: String): ByteArray? = withContext(Dispatchers.IO) {
-        runCatching {
+        suspendRunCatching {
             val file = fileFor(url)
             if (file.isFile) file.readBytes().takeIf { it.isNotEmpty() } else null
         }.getOrNull()
@@ -17,14 +21,28 @@ class FileLogoDiskCache(private val directory: File) : LogoDiskCache {
     override suspend fun write(url: String, bytes: ByteArray) {
         if (bytes.isEmpty()) return
         withContext(Dispatchers.IO) {
-            runCatching {
+            suspendRunCatching {
                 directory.mkdirs()
                 val target = fileFor(url)
-                val temp = File(directory, "${target.name}.tmp")
-                temp.writeBytes(bytes)
-                if (!temp.renameTo(target)) {
-                    target.writeBytes(bytes)
-                    temp.delete()
+                val temp = File.createTempFile("logo-", ".tmp", directory)
+                try {
+                    temp.writeBytes(bytes)
+                    try {
+                        Files.move(
+                            temp.toPath(),
+                            target.toPath(),
+                            StandardCopyOption.ATOMIC_MOVE,
+                            StandardCopyOption.REPLACE_EXISTING,
+                        )
+                    } catch (_: AtomicMoveNotSupportedException) {
+                        Files.move(
+                            temp.toPath(),
+                            target.toPath(),
+                            StandardCopyOption.REPLACE_EXISTING,
+                        )
+                    }
+                } finally {
+                    if (temp.exists()) temp.delete()
                 }
             }
         }
