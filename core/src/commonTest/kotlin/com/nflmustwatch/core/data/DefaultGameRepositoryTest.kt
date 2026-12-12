@@ -188,8 +188,25 @@ class DefaultGameRepositoryTest {
     }
 
     @Test
-    fun `asks ESPN which week is current`() = runTest {
-        assertEquals(week, repository(Backend()).currentWeek())
+    fun `asks ESPN which week is current and caches it briefly in memory`() = runTest {
+        val clock = MutableClock(Instant.parse("2025-09-21T20:00:00Z"))
+        val backend = Backend()
+        val repo = repository(backend, clock = clock)
+
+        assertEquals(null, repo.cachedCurrentWeek())
+        assertEquals(week, repo.currentWeek())
+        assertEquals(week, repo.cachedCurrentWeek())
+        assertEquals(1, backend.scoreboardCalls)
+
+        // Within 15-minute TTL: served from memory.
+        clock.current += 10.minutes
+        assertEquals(week, repo.currentWeek())
+        assertEquals(1, backend.scoreboardCalls)
+
+        // Past TTL: re-fetched.
+        clock.current += 10.minutes
+        assertEquals(week, repo.currentWeek())
+        assertEquals(2, backend.scoreboardCalls)
     }
 
     @Test

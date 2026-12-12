@@ -24,7 +24,7 @@ Verdicts exposés :
 
 ## Sans spoiler
 
-- Le résultat (`GameResult`) est isolé du modèle de match : l'interface n'affiche jamais de score tant que l'utilisateur ne demande pas à révéler le match.
+- Les scores, bilans d'équipe, indicateurs de prolongation et détails de la **semaine en cours** et de la **semaine précédente** sont masqués par défaut jusqu'à révélation manuelle ; les journées plus anciennes sont affichées automatiquement.
 - Avant révélation, seuls le match et son verdict (`À voir ★..★★★`, `Highlights uniquement`, `À zapper`) sont visibles — y compris dans les listes, la notification du matin et la ligne de commande.
 - Les valeurs numériques, le détail du scoring, les statistiques marquantes, les bilans d'équipe sur les matchs terminés et les indicateurs de prolongation restent masqués jusqu'à la révélation.
 

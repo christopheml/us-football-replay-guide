@@ -37,10 +37,6 @@ class DataStoreAppPreferences(context: Context) : AppPreferences {
 
     override suspend fun current(): UserSettings = settings.first()
 
-    override suspend fun setSpoilerFree(enabled: Boolean) {
-        store.edit { it[Keys.spoilerFree] = enabled }
-    }
-
     override suspend fun setDigestEnabled(enabled: Boolean) {
         store.edit { it[Keys.digestEnabled] = enabled }
     }
@@ -75,7 +71,6 @@ class DataStoreAppPreferences(context: Context) : AppPreferences {
             ?.let { raw -> ActionDigestMinimum.entries.firstOrNull { it.name == raw } }
             ?: defaults.actionDigestMinimum
         return UserSettings(
-            spoilerFree = this[Keys.spoilerFree] ?: defaults.spoilerFree,
             digestEnabled = this[Keys.digestEnabled] ?: defaults.digestEnabled,
             digestHour = (this[Keys.digestHour] ?: defaults.digestHour).coerceIn(0, 23),
             actionDigestMinimum = actionMinimum,
@@ -85,7 +80,6 @@ class DataStoreAppPreferences(context: Context) : AppPreferences {
     }
 
     private object Keys {
-        val spoilerFree = booleanPreferencesKey("spoiler_free")
         val digestEnabled = booleanPreferencesKey("digest_enabled")
         val digestHour = intPreferencesKey("digest_hour")
         val actionDigestMinimum = stringPreferencesKey("action_digest_minimum")

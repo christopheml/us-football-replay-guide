@@ -28,11 +28,13 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.plus
+import kotlin.concurrent.Volatile
 import kotlin.math.abs
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Instant
 
 internal class DefaultGameRepository(
     private val api: EspnApi,
@@ -42,7 +44,17 @@ internal class DefaultGameRepository(
     private val workDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : GameRepository {
 
+    @Volatile
+    private var cachedCurrentWeek: Pair<SeasonWeek, Instant>? = null
+
+    override fun cachedCurrentWeek(): SeasonWeek? = cachedCurrentWeek?.first
+
     override suspend fun currentWeek(): SeasonWeek = withContext(workDispatcher) {
+        val now = clock.now()
+        cachedCurrentWeek?.let { (week, fetchedAt) ->
+            val age = now - fetchedAt
+            if (age >= Duration.ZERO && age < CURRENT_WEEK_TTL) return@withContext week
+        }
         suspendRunCatching {
             val scoreboard = api.currentScoreboard()
             val season = scoreboard.season ?: error("no season in scoreboard")
@@ -51,7 +63,9 @@ internal class DefaultGameRepository(
                 ?: error("unsupported season type ${season.type}")
             val number = scoreboard.week?.number?.takeIf { it > 0 }
                 ?: error("no valid week in scoreboard")
-            SeasonWeek(year = year, phase = phase, number = number)
+            SeasonWeek(year = year, phase = phase, number = number).also {
+                cachedCurrentWeek = it to clock.now()
+            }
         }.getOrElse { SeasonCalendar.estimateWeek(clock.now(), SeasonCalendar.NflTimeZone) }
     }
 
@@ -208,6 +222,7 @@ internal class DefaultGameRepository(
         val LIVE_TTL = 2.minutes
         val FINISHED_TTL = 12.hours
         val PARTIAL_RATING_TTL = 15.minutes
+        val CURRENT_WEEK_TTL = 15.minutes
         const val NEAR_TODAY_DAYS = 3L
         const val MAX_PARALLEL_SUMMARIES = 4
     }

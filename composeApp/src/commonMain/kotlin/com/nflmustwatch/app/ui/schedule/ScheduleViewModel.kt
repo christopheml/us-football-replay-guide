@@ -22,6 +22,7 @@ class ScheduleViewModel(
 
     data class UiState(
         val weeks: List<SeasonWeek> = emptyList(),
+        val currentWeek: SeasonWeek? = null,
         val selectedWeek: SeasonWeek? = null,
         val games: List<Game> = emptyList(),
         val loading: Boolean = true,
@@ -45,7 +46,11 @@ class ScheduleViewModel(
         loadJob = viewModelScope.launch {
             val current = repository.currentWeek()
             _state.update {
-                it.copy(weeks = SeasonCalendar.weeksOf(current.year), selectedWeek = current)
+                it.copy(
+                    weeks = SeasonCalendar.weeksOf(current.year),
+                    currentWeek = current,
+                    selectedWeek = current,
+                )
             }
             load(current, refresh = false)
         }

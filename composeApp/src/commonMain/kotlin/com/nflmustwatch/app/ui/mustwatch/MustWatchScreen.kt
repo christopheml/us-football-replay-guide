@@ -105,7 +105,7 @@ fun MustWatchScreen(
                 items(ranked, key = { it.id }, contentType = { "game-card" }) { game ->
                     GameCard(
                         game = game,
-                        revealed = state.settings.isRevealed(game.id),
+                        revealed = state.settings.isRevealed(game, state.currentWeek),
                         ratingInProgress = state.loading,
                         onClick = { onGameClick(game) },
                     )

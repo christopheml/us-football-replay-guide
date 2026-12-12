@@ -87,5 +87,15 @@ object SeasonCalendar {
         else -> null
     }
 
+    /**
+     * Whether [week] hides scores by default relative to [currentWeek]: only the current week,
+     * the immediately preceding playable week, and future weeks are protected; older weeks reveal
+     * their scores automatically.
+     */
+    fun isSpoilerProtected(week: SeasonWeek, currentWeek: SeasonWeek): Boolean {
+        val earliestProtected = previousWeek(currentWeek) ?: currentWeek
+        return week >= earliestProtected
+    }
+
     private val DayOfWeek.isoDayNumber: Int get() = ordinal + 1
 }

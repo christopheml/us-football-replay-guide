@@ -13,10 +13,6 @@ class InMemoryAppPreferences(initial: UserSettings = UserSettings()) : AppPrefer
 
     override suspend fun current(): UserSettings = state.value
 
-    override suspend fun setSpoilerFree(enabled: Boolean) = state.update {
-        it.copy(spoilerFree = enabled)
-    }
-
     override suspend fun setDigestEnabled(enabled: Boolean) = state.update {
         it.copy(digestEnabled = enabled)
     }

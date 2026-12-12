@@ -39,9 +39,6 @@ object Strings {
     const val ratingLoadError = "Impossible de calculer le verdict. Vérifiez votre connexion."
     const val retry = "Réessayer"
 
-    const val settingsSpoilerTitle = "Sans spoiler"
-    const val settingsSpoilerSubtitle =
-        "Masque les scores et les résultats tant que vous ne les demandez pas."
     const val settingsDigestTitle = "Notification du matin"
     const val settingsDigestSubtitle =
         "Un résumé des matchs de la veille qui valent le coup, sans révéler les scores."
@@ -49,7 +46,6 @@ object Strings {
     const val settingsActionThreshold = "Palier minimum"
     const val settingsActionThresholdSubtitle =
         "Verdict minimum pour qu'un match apparaisse dans la notification."
-    const val settingsAbout = "Données : ESPN. Les verdicts sont calculés sur l'appareil."
 
     const val actionBreakdownTitle = "Détail du scoring"
     const val actionPositivesTitle = "Actions positives"

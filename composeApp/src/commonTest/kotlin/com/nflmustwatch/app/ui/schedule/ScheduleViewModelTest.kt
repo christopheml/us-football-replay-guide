@@ -112,11 +112,13 @@ class ScheduleViewModelTest {
         val vm = ScheduleViewModel(repo, InMemoryAppPreferences())
         // Let init launch and suspend on slowWeek1.
         testScheduler.runCurrent()
+        assertEquals(week1, vm.state.value.currentWeek)
         assertEquals(week1, vm.state.value.selectedWeek)
         assertTrue(vm.state.value.loading)
 
         vm.selectWeek(week2)
         advanceUntilIdle()
+        assertEquals(week1, vm.state.value.currentWeek)
         assertEquals(week2, vm.state.value.selectedWeek)
         assertEquals(listOf("w2-g1"), vm.state.value.games.map { it.id })
         assertFalse(vm.state.value.loading)

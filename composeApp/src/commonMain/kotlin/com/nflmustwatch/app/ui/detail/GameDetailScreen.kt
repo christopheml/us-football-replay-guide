@@ -107,7 +107,7 @@ fun GameDetailScreen(
                     game = game,
                     loading = state.loading,
                     revealed = state.revealed,
-                    spoilerFree = state.settings.spoilerFree,
+                    canToggleReveal = state.spoilerProtected,
                     onToggleReveal = viewModel::toggleReveal,
                 )
             }
@@ -217,7 +217,7 @@ private fun ActionRatingCard(
     game: Game,
     loading: Boolean,
     revealed: Boolean,
-    spoilerFree: Boolean,
+    canToggleReveal: Boolean,
     onToggleReveal: () -> Unit,
 ) {
     val actionScore = game.actionScore
@@ -262,7 +262,7 @@ private fun ActionRatingCard(
                 ActionBreakdown(actionScore)
             }
 
-            if (spoilerFree) {
+            if (canToggleReveal) {
                 FilledTonalButton(onClick = onToggleReveal) {
                     Icon(
                         imageVector = if (revealed) AppIcons.EyeOff else AppIcons.Eye,

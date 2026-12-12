@@ -90,6 +90,7 @@ fun ScheduleScreen(
 
                 else -> GameList(
                     games = state.games,
+                    currentWeek = state.currentWeek,
                     settings = state.settings,
                     ratingInProgress = state.ratingInProgress,
                     onGameClick = onGameClick,
@@ -104,6 +105,7 @@ fun ScheduleScreen(
 @Composable
 private fun GameList(
     games: List<Game>,
+    currentWeek: SeasonWeek?,
     settings: UserSettings,
     ratingInProgress: Boolean,
     onGameClick: (Game) -> Unit,
@@ -135,7 +137,7 @@ private fun GameList(
             items(dayGames, key = { it.id }, contentType = { "game-card" }) { game ->
                 GameCard(
                     game = game,
-                    revealed = settings.isRevealed(game.id),
+                    revealed = settings.isRevealed(game, currentWeek),
                     ratingInProgress = ratingInProgress,
                     onClick = { onGameClick(game) },
                 )

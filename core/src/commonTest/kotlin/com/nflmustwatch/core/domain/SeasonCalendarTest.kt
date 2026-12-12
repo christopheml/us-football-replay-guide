@@ -6,7 +6,9 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlin.time.Instant
 
 class SeasonCalendarTest {
@@ -104,6 +106,65 @@ class SeasonCalendarTest {
             SeasonCalendar.previousWeek(SeasonWeek(2025, SeasonPhase.REGULAR, 3)),
         )
         assertNull(SeasonCalendar.previousWeek(SeasonWeek(2025, SeasonPhase.REGULAR, 1)))
+    }
+
+    @Test
+    fun `isSpoilerProtected protects only current, previous, and future weeks`() {
+        val current = SeasonWeek(2025, SeasonPhase.REGULAR, 5)
+        assertTrue(
+            SeasonCalendar.isSpoilerProtected(SeasonWeek(2025, SeasonPhase.REGULAR, 6), current),
+        )
+        assertTrue(
+            SeasonCalendar.isSpoilerProtected(SeasonWeek(2025, SeasonPhase.REGULAR, 5), current),
+        )
+        assertTrue(
+            SeasonCalendar.isSpoilerProtected(SeasonWeek(2025, SeasonPhase.REGULAR, 4), current),
+        )
+        assertFalse(
+            SeasonCalendar.isSpoilerProtected(SeasonWeek(2025, SeasonPhase.REGULAR, 3), current),
+        )
+        assertFalse(
+            SeasonCalendar.isSpoilerProtected(SeasonWeek(2025, SeasonPhase.REGULAR, 1), current),
+        )
+        assertFalse(
+            SeasonCalendar.isSpoilerProtected(SeasonWeek(2024, SeasonPhase.POSTSEASON, 5), current),
+        )
+    }
+
+    @Test
+    fun `isSpoilerProtected bridges wild card to week 18 and super bowl to conference round`() {
+        val wildCard = SeasonWeek(2025, SeasonPhase.POSTSEASON, 1)
+        assertTrue(SeasonCalendar.isSpoilerProtected(wildCard, wildCard))
+        assertTrue(
+            SeasonCalendar.isSpoilerProtected(SeasonWeek(2025, SeasonPhase.REGULAR, 18), wildCard),
+        )
+        assertFalse(
+            SeasonCalendar.isSpoilerProtected(SeasonWeek(2025, SeasonPhase.REGULAR, 17), wildCard),
+        )
+
+        val superBowl = SeasonWeek(2025, SeasonPhase.POSTSEASON, 5)
+        assertTrue(SeasonCalendar.isSpoilerProtected(superBowl, superBowl))
+        assertTrue(
+            SeasonCalendar.isSpoilerProtected(
+                SeasonWeek(2025, SeasonPhase.POSTSEASON, 3),
+                superBowl,
+            ),
+        )
+        assertFalse(
+            SeasonCalendar.isSpoilerProtected(
+                SeasonWeek(2025, SeasonPhase.POSTSEASON, 2),
+                superBowl,
+            ),
+        )
+
+        val week1 = SeasonWeek(2025, SeasonPhase.REGULAR, 1)
+        assertTrue(SeasonCalendar.isSpoilerProtected(week1, week1))
+        assertFalse(
+            SeasonCalendar.isSpoilerProtected(SeasonWeek(2025, SeasonPhase.PRESEASON, 3), week1),
+        )
+        assertFalse(
+            SeasonCalendar.isSpoilerProtected(SeasonWeek(2024, SeasonPhase.POSTSEASON, 5), week1),
+        )
     }
 
     private fun instant(iso: String) = Instant.parse(iso)

@@ -5,8 +5,10 @@ import androidx.lifecycle.viewModelScope
 import com.nflmustwatch.core.data.GameRepository
 import com.nflmustwatch.core.data.settings.AppPreferences
 import com.nflmustwatch.core.data.settings.UserSettings
+import com.nflmustwatch.core.domain.SeasonCalendar
 import com.nflmustwatch.core.model.Game
 import com.nflmustwatch.core.model.GameInsights
+import com.nflmustwatch.core.model.SeasonWeek
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -23,18 +25,25 @@ class GameDetailViewModel(
 
     data class UiState(
         val game: Game? = null,
+        val currentWeek: SeasonWeek? = null,
         val insights: GameInsights? = null,
         val loading: Boolean = false,
         val ratingFailed: Boolean = false,
         val notFound: Boolean = false,
         val settings: UserSettings = UserSettings(),
     ) {
-        val revealed: Boolean get() = game != null && settings.isRevealed(game.id)
+        val spoilerProtected: Boolean
+            get() = game == null ||
+                currentWeek == null ||
+                SeasonCalendar.isSpoilerProtected(game.week, currentWeek)
+
+        val revealed: Boolean get() = game != null && settings.isRevealed(game, currentWeek)
     }
 
     private val _state = MutableStateFlow(
         UiState(
             game = initialGame,
+            currentWeek = repository.cachedCurrentWeek(),
             loading = initialGame?.isRateable ?: true,
         ),
     )
@@ -46,6 +55,12 @@ class GameDetailViewModel(
         viewModelScope.launch {
             preferences.settings.collect { settings ->
                 _state.update { it.copy(settings = settings) }
+            }
+        }
+        if (_state.value.currentWeek == null) {
+            viewModelScope.launch {
+                val week = repository.currentWeek()
+                _state.update { it.copy(currentWeek = week) }
             }
         }
         ratingJob = viewModelScope.launch {
@@ -64,7 +79,9 @@ class GameDetailViewModel(
     }
 
     fun toggleReveal() {
-        val id = _state.value.game?.id ?: return
+        val currentState = _state.value
+        val id = currentState.game?.id ?: return
+        if (!currentState.spoilerProtected) return
         viewModelScope.launch {
             if (preferences.current().isRevealed(id)) {
                 preferences.hideAgain(id)

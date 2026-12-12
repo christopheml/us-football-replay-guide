@@ -24,7 +24,6 @@ class SettingsAndModelTest {
         val prefs = InMemoryAppPreferences()
         assertEquals(UserSettings(), prefs.current())
 
-        prefs.setSpoilerFree(false)
         prefs.setDigestEnabled(false)
         prefs.setDigestHour(27)
         assertEquals(23, prefs.current().digestHour)
@@ -38,7 +37,6 @@ class SettingsAndModelTest {
         prefs.hideAgain("g1")
 
         val updated = prefs.current()
-        assertFalse(updated.spoilerFree)
         assertFalse(updated.digestEnabled)
         assertEquals(7, updated.digestHour)
         assertEquals(ActionDigestMinimum.THREE_STARS, updated.actionDigestMinimum)
@@ -48,14 +46,31 @@ class SettingsAndModelTest {
     }
 
     @Test
-    fun `UserSettings isRevealed respects spoilerFree mode and revealed ids`() {
-        val spoilerOn = UserSettings(spoilerFree = true, revealedGameIds = setOf("g1"))
-        assertTrue(spoilerOn.isRevealed("g1"))
-        assertFalse(spoilerOn.isRevealed("g2"))
+    fun `UserSettings isRevealed hides recent weeks and auto-reveals older weeks`() {
+        val currentWeek = SeasonWeek(2025, SeasonPhase.REGULAR, 5)
+        fun stubGame(id: String, week: SeasonWeek) = Game(
+            id = id,
+            week = week,
+            kickoff = Instant.parse("2025-10-05T17:00:00Z"),
+            home = Team("h", "SEA", "Seattle", "Seahawks"),
+            away = Team("a", "SF", "San Francisco", "49ers"),
+            status = GameStatus(GameState.FINAL),
+        )
 
-        val spoilerOff = UserSettings(spoilerFree = false, revealedGameIds = emptySet())
-        assertTrue(spoilerOff.isRevealed("g1"))
-        assertTrue(spoilerOff.isRevealed("g2"))
+        val settings = UserSettings(revealedGameIds = setOf("cur-manual"))
+        val currentHidden = stubGame("cur-hidden", SeasonWeek(2025, SeasonPhase.REGULAR, 5))
+        val currentManual = stubGame("cur-manual", SeasonWeek(2025, SeasonPhase.REGULAR, 5))
+        val prevHidden = stubGame("prev-hidden", SeasonWeek(2025, SeasonPhase.REGULAR, 4))
+        val olderAuto = stubGame("older", SeasonWeek(2025, SeasonPhase.REGULAR, 3))
+
+        assertFalse(settings.isRevealed(currentHidden, currentWeek))
+        assertTrue(settings.isRevealed(currentManual, currentWeek))
+        assertFalse(settings.isRevealed(prevHidden, currentWeek))
+        assertTrue(settings.isRevealed(olderAuto, currentWeek))
+
+        // While currentWeek is not yet known, stay conservatively hidden unless manually revealed.
+        assertFalse(settings.isRevealed(olderAuto, currentWeek = null))
+        assertTrue(settings.isRevealed(currentManual, currentWeek = null))
     }
 
     @Test

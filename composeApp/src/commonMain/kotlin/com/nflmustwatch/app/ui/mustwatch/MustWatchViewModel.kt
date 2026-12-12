@@ -28,6 +28,7 @@ class MustWatchViewModel(
 ) : ViewModel() {
 
     data class UiState(
+        val currentWeek: SeasonWeek? = null,
         val games: List<Game> = emptyList(),
         val loading: Boolean = true,
         val failed: Boolean = false,
@@ -55,6 +56,7 @@ class MustWatchViewModel(
         loadJob = viewModelScope.launch {
             _state.update { it.copy(loading = true, failed = false) }
             val current = repository.currentWeek()
+            _state.update { it.copy(currentWeek = current) }
             val weeks = listOfNotNull(current, current.previous())
             val since = clock.now() - LOOKBACK
 

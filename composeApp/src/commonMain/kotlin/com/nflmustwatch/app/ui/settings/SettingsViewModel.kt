@@ -26,8 +26,6 @@ class SettingsViewModel(private val preferences: AppPreferences) : ViewModel() {
         }
     }
 
-    fun setSpoilerFree(enabled: Boolean) = update { preferences.setSpoilerFree(enabled) }
-
     fun setDigestEnabled(enabled: Boolean) = update {
         preferences.setDigestEnabled(enabled)
         syncDigestSchedule(preferences.current())

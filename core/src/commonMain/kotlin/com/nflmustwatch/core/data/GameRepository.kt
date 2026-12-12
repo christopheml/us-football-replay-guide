@@ -13,6 +13,9 @@ interface GameRepository : AutoCloseable {
     /** The week ESPN is currently showing, falling back to a local estimate when offline. */
     suspend fun currentWeek(): SeasonWeek
 
+    /** Last resolved current week in memory, if available without triggering I/O. */
+    fun cachedCurrentWeek(): SeasonWeek? = null
+
     /** All games of [week], with cached ratings attached. Served from cache unless [refresh] is true. */
     suspend fun schedule(week: SeasonWeek, refresh: Boolean = false): Result<List<Game>>
 

@@ -1,6 +1,9 @@
 package com.nflmustwatch.core.data.settings
 
+import com.nflmustwatch.core.domain.SeasonCalendar
 import com.nflmustwatch.core.model.ActionVerdict
+import com.nflmustwatch.core.model.Game
+import com.nflmustwatch.core.model.SeasonWeek
 import kotlinx.coroutines.flow.Flow
 
 /** Minimum action-scorer verdict required for a game to appear in the morning notification. */
@@ -24,8 +27,6 @@ interface AppPreferences {
 
     suspend fun current(): UserSettings
 
-    suspend fun setSpoilerFree(enabled: Boolean)
-
     suspend fun setDigestEnabled(enabled: Boolean)
 
     /** Local hour, 0..23, at which the morning digest is delivered. */
@@ -43,8 +44,6 @@ interface AppPreferences {
 }
 
 data class UserSettings(
-    /** Hide every score and outcome until the user asks. On by default: no spoilers, ever. */
-    val spoilerFree: Boolean = true,
     val digestEnabled: Boolean = true,
     val digestHour: Int = 8,
     /** Minimum action verdict for a game to make the morning notification. */
@@ -52,5 +51,12 @@ data class UserSettings(
     val lastDigestDate: String? = null,
     val revealedGameIds: Set<String> = emptySet(),
 ) {
-    fun isRevealed(gameId: String): Boolean = !spoilerFree || gameId in revealedGameIds
+    fun isRevealed(gameId: String): Boolean = gameId in revealedGameIds
+
+    /**
+     * Scores for the current and previous weeks stay hidden unless manually revealed; older weeks
+     * are shown automatically. While [currentWeek] is unknown, scores stay hidden conservatively.
+     */
+    fun isRevealed(game: Game, currentWeek: SeasonWeek?): Boolean = game.id in revealedGameIds ||
+        (currentWeek != null && !SeasonCalendar.isSpoilerProtected(game.week, currentWeek))
 }

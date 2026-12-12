@@ -78,15 +78,6 @@ fun SettingsScreen(
         ) {
             SettingCard {
                 SwitchRow(
-                    title = Strings.settingsSpoilerTitle,
-                    subtitle = Strings.settingsSpoilerSubtitle,
-                    checked = settings.spoilerFree,
-                    onCheckedChange = viewModel::setSpoilerFree,
-                )
-            }
-
-            SettingCard {
-                SwitchRow(
                     title = Strings.settingsDigestTitle,
                     subtitle = Strings.settingsDigestSubtitle,
                     checked = settings.digestEnabled,
@@ -136,12 +127,6 @@ fun SettingsScreen(
                     }
                 }
             }
-
-            Text(
-                text = Strings.settingsAbout,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
         }
     }
 }
