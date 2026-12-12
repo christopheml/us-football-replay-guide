@@ -9,3 +9,7 @@ captures/
 xcuserdata/
 *.jks
 *.keystore
+site/
+__pycache__/
+*.pyc
+.venv/

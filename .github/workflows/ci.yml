@@ -9,6 +9,16 @@ permissions:
   contents: read
 
 jobs:
+  data-pipeline-tests:
+    name: Data pipeline (Python)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m unittest discover -s data_pipeline/tests -v
+
   shared-tests:
     name: Shared logic & CLI (JVM)
     runs-on: ubuntu-latest
@@ -20,7 +30,7 @@ jobs:
           java-version: "26"
       - uses: gradle/actions/setup-gradle@v4
       # The Android application module needs the Android SDK; `:core` and `:cli` do not, and
-      # `:core` is where the scoring engine and the ESPN mappers live.
+      # `:core` is where the scoring engine and the nflverse feed client live.
       - run: ./gradlew -PskipAndroidApp=true :core:jvmTest :cli:compileKotlin
       - run: ./gradlew -PskipAndroidApp=true spotlessCheck
 

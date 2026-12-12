@@ -9,7 +9,7 @@ Application Android (Kotlin + Jetpack Compose) qui répond à une question :
 
 ## Le verdict (Action Scoring)
 
-Le calcul part du déroulé réel du match (box score, play-by-play et probabilité de victoire ESPN) :
+Le calcul part du déroulé réel du match (play-by-play, statistiques joueurs et probabilité de victoire [nflverse](https://github.com/nflverse/nflverse-data)) :
 
 - **Actions positives à rendements décroissants** : touchdowns, touchdowns défensifs/retours, safeties, turnovers, arrêts et conversions longues sur 4e tentative, actions explosives (20–29 et 30+ yds), sacks, passes défendues, field goals de 50+ yds et performances individuelles marquantes.
 - **Pénalités linéaires au-delà d'une franchise par équipe** : excès de punts (>3/équipe) et de fautes acceptées (>4/équipe).
@@ -31,17 +31,26 @@ Verdicts exposés :
 ## Architecture
 
 ```
-core/        logique partagée pure Kotlin, sans API Android : modèle, Action Scoring, client ESPN
-composeApp/  interface Jetpack Compose, ViewModels, cache local et notifications Android
-androidApp/  coquille d'application Android (manifest, ressources, packaging APK)
-cli/         ligne de commande : verdicts de la semaine en cours ou d'une semaine donnée
+core/          logique partagée pure Kotlin, sans API Android : modèle, Action Scoring, client flux nflverse
+composeApp/    interface Jetpack Compose, ViewModels, cache local et notifications Android
+androidApp/    coquille d'application Android (manifest, ressources, packaging APK)
+cli/           ligne de commande : verdicts de la semaine en cours ou d'une semaine donnée
+data_pipeline/ générateur Python qui transforme les datasets nflverse en JSON statiques par semaine
 ```
 
-Les données viennent de l'API publique d'ESPN (HTTPS uniquement, sans clé mais non documentée).
+Les données NFL proviennent de [nflverse](https://github.com/nflverse/nflverse-data) (sous licence [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/)). Un workflow GitHub Actions (`publish-data.yml`) extrait les `GameInsights` de la saison en cours et publie des fichiers JSON légers (~5–15 Ko par semaine) sur GitHub Pages (`https://christopheml.github.io/us-football-replay-guide/data/`), sans commiter de données dans Git. L'application Android et le CLI ne téléchargent qu'un fichier JSON par semaine et calculent l'ActionScore localement dans `:core`.
+
+Pour activer la publication sur GitHub Pages, configurer une fois dans le dépôt : *Settings → Pages → Build and deployment → Source: GitHub Actions*, puis lancer `Publish NFL data feed` (ou attendre le cron).
 
 ## Lancer le projet
 
 ```bash
+# Tests du générateur de flux Python (nflverse)
+python3 -m unittest discover -s data_pipeline/tests -v
+
+# Génération locale du flux statique (nécessite `pip install -r data_pipeline/requirements.txt`)
+python3 -m data_pipeline.generate --output site
+
 # Tests de la logique partagée et compilation du CLI, sans SDK Android
 ./gradlew -PskipAndroidApp=true :core:jvmTest :cli:compileKotlin
 
@@ -56,7 +65,7 @@ Les données viennent de l'API publique d'ESPN (HTTPS uniquement, sans clé mais
 ./gradlew :cli:run --args="--week 3"
 ./gradlew :cli:run --args="--week 3 --spoilers"
 
-# Formatage du code (ktlint, style IntelliJ IDEA)
+# Formatage du code (ktlint, style IntelliJ IDEA) et en-têtes de licence GPL v3 (.kt, .gradle.kts, .py)
 ./gradlew spotlessApply
 ./gradlew spotlessCheck
 ```
@@ -123,5 +132,14 @@ ANDROID_KEY_PASSWORD=... \
 
 ## Intégration continue
 
-- `ci.yml` exécute les tests `:core` et `:composeApp`, compile `:cli`, assemble `:androidApp:assembleDebug` et vérifie le formatage (`spotlessCheck`) à chaque push et chaque PR.
+- `ci.yml` exécute les tests Python `data_pipeline`, les tests `:core` et `:composeApp`, compile `:cli`, assemble `:androidApp:assembleDebug` et vérifie le formatage (`spotlessCheck`) à chaque push et chaque PR.
+- `publish-data.yml` génère le flux JSON statique de la saison en cours depuis `nflverse` et le déploie sur GitHub Pages (crons calés sur les créneaux de matchs NFL + déclenchement manuel `workflow_dispatch`).
 - `build-apk.yml` compile les APK debug et release sur `main` (et via `workflow_dispatch`), signe l'APK release lorsque les secrets sont configurés (sinon produit un artefact non signé), et publie une GitHub Release avec l'APK signé sur les tags `v*`.
+
+## Licence
+
+Ce projet est distribué sous licence **GNU General Public License v3.0 ou ultérieure (`GPL-3.0-or-later`)** — voir [LICENSE](LICENSE).
+
+Les en-têtes de licence sont appliqués et vérifiés automatiquement par Spotless (`./gradlew spotlessApply` / `./gradlew spotlessCheck`) sur tous les fichiers sources Kotlin, Gradle Kotlin DSL et Python.
+
+Les données NFL consommées par le pipeline proviennent de [nflverse](https://github.com/nflverse/nflverse-data) et sont distribuées sous licence [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/).

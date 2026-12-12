@@ -1,3 +1,23 @@
+/*
+ * Copyright (C) 2026 Christophe Michel
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ *
+ * This file is part of US Football Replay Guide.
+ *
+ * US Football Replay Guide is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * US Football Replay Guide is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with US Football Replay Guide. If not, see <https://www.gnu.org/licenses/>.
+ */
+
 package com.usfootballreplayguide.core.data.remote
 
 import io.ktor.client.engine.mock.MockEngine
@@ -34,6 +54,27 @@ class KtorBytesFetcherTest {
         assertContentEquals(
             expected,
             fetcher.fetch("https://a.espncdn.com/i/teamlogos/nfl/500/sea.png"),
+        )
+    }
+
+    @Test
+    fun `allows nflverse logo hosts on github and wikimedia`() = runTest {
+        val expected = byteArrayOf(1, 2, 3)
+        val engine = MockEngine {
+            respond(
+                content = expected,
+                status = HttpStatusCode.OK,
+                headers = headersOf(HttpHeaders.ContentType, "image/png"),
+            )
+        }
+        val fetcher = KtorBytesFetcher(createAssetHttpClient(engine))
+        assertContentEquals(
+            expected,
+            fetcher.fetch("https://raw.githubusercontent.com/nflverse/nflverse-pbp/master/SEA.png"),
+        )
+        assertContentEquals(
+            expected,
+            fetcher.fetch("https://upload.wikimedia.org/wikipedia/en/sea.png"),
         )
     }
 

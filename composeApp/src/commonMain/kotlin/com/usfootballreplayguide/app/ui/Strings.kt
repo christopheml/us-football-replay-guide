@@ -1,3 +1,23 @@
+/*
+ * Copyright (C) 2026 Christophe Michel
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ *
+ * This file is part of US Football Replay Guide.
+ *
+ * US Football Replay Guide is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * US Football Replay Guide is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with US Football Replay Guide. If not, see <https://www.gnu.org/licenses/>.
+ */
+
 package com.usfootballreplayguide.app.ui
 
 import com.usfootballreplayguide.core.data.settings.ActionDigestMinimum
@@ -46,6 +66,9 @@ object Strings {
     const val settingsActionThreshold = "Palier minimum"
     const val settingsActionThresholdSubtitle =
         "Verdict minimum pour qu'un match apparaisse dans la notification."
+    const val settingsDataSourceTitle = "Source des données"
+    const val settingsDataSourceSubtitle =
+        "Données NFL issues de nflverse (licence CC-BY 4.0), mises à jour automatiquement."
 
     const val actionBreakdownTitle = "Détail du scoring"
     const val actionPositivesTitle = "Actions positives"
@@ -97,7 +120,7 @@ object Strings {
     }
 
     fun missingActionSignals(signals: List<ActionSignal>): String =
-        "Données ESPN absentes pour : ${signals.joinToString(", ") { Labels.actionSignal(it) }}."
+        "Données absentes pour : ${signals.joinToString(", ") { Labels.actionSignal(it) }}."
 
     const val gameInfoTitle = "Informations"
     const val venueLabel = "Stade"

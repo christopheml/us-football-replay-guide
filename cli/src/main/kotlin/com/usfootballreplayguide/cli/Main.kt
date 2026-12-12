@@ -1,3 +1,23 @@
+/*
+ * Copyright (C) 2026 Christophe Michel
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ *
+ * This file is part of US Football Replay Guide.
+ *
+ * US Football Replay Guide is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * US Football Replay Guide is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with US Football Replay Guide. If not, see <https://www.gnu.org/licenses/>.
+ */
+
 package com.usfootballreplayguide.cli
 
 import com.usfootballreplayguide.core.CoreFactory
@@ -17,7 +37,8 @@ import java.util.Locale
 import kotlin.math.roundToInt
 import kotlin.system.exitProcess
 
-private const val USAGE = "Usage : us-football-replay-guide [--week N] [--spoilers]"
+private const val USAGE =
+    "Usage : us-football-replay-guide [--week N] [--spoilers] [--feed-url URL]"
 
 /**
  * Prints the current week's games with their spoiler-free verdict. `--week N` picks another
@@ -26,6 +47,7 @@ private const val USAGE = "Usage : us-football-replay-guide [--week N] [--spoile
 fun main(args: Array<String>) {
     var spoilers = false
     var weekNumber: Int? = null
+    var feedUrl: String? = null
     val remaining = args.iterator()
     while (remaining.hasNext()) {
         when (remaining.next()) {
@@ -35,12 +57,20 @@ fun main(args: Array<String>) {
                 weekNumber =
                     remaining.nextOrNull()?.toIntOrNull()?.takeIf { it > 0 } ?: usage()
 
+            "--feed-url" ->
+                feedUrl = remaining.nextOrNull()?.takeIf { it.isNotBlank() } ?: usage()
+
             else -> usage()
         }
     }
 
     val exitCode = runBlocking {
-        CoreFactory.createGameRepository().use { repository ->
+        val repository = if (feedUrl != null) {
+            CoreFactory.createGameRepository(feedBaseUrl = feedUrl)
+        } else {
+            CoreFactory.createGameRepository()
+        }
+        repository.use { repository ->
             val current = repository.currentWeek()
             val week = weekNumber?.let { SeasonWeek(current.year, SeasonPhase.REGULAR, it) }
                 ?: current
