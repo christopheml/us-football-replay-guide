@@ -4,11 +4,12 @@ import com.nflmustwatch.core.data.GameRepository
 import com.nflmustwatch.core.data.settings.AppPreferences
 import com.nflmustwatch.core.model.ActionVerdict
 import com.nflmustwatch.core.model.Game
+import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.minus
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
-import kotlin.time.Duration.Companion.days
 
 /**
  * Builds the "what was worth watching yesterday" list that the morning notification shows.
@@ -24,7 +25,7 @@ class MustWatchDigest(
 
     suspend fun forYesterday(timeZone: TimeZone = TimeZone.currentSystemDefault()): Digest {
         val today = clock.now().toLocalDateTime(timeZone).date
-        val yesterday = (clock.now() - 1.days).toLocalDateTime(timeZone).date
+        val yesterday = today.minus(1, DateTimeUnit.DAY)
         return forDate(yesterday, timeZone).copy(generatedOn = today)
     }
 

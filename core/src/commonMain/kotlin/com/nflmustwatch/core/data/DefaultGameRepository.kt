@@ -18,11 +18,12 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
+import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
+import kotlinx.datetime.plus
 import kotlin.time.Clock
-import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 
@@ -104,7 +105,7 @@ internal class DefaultGameRepository(
         // belong to different ones), so looking at the current week and the previous one is enough.
         val candidateWeeks = listOfNotNull(week, week.previous())
         val dayStart = date.atStartOfDayIn(timeZone)
-        val dayEnd = dayStart + DAY
+        val dayEnd = date.plus(1, DateTimeUnit.DAY).atStartOfDayIn(timeZone)
 
         return suspendRunCatching {
             val games = candidateWeeks
@@ -160,7 +161,6 @@ internal class DefaultGameRepository(
     private companion object {
         val LIVE_TTL = 2.minutes
         val FINISHED_TTL = 12.hours
-        val DAY = 1.days
         const val MAX_PARALLEL_SUMMARIES = 4
     }
 }

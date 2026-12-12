@@ -18,12 +18,12 @@ import com.nflmustwatch.core.data.settings.UserSettings
  * the user has just read what it is for.
  */
 @Composable
-actual fun RequestDigestPermission(enabled: Boolean) {
+actual fun RequestDigestPermission(enabled: Boolean, onDenied: () -> Unit) {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
     val context = LocalContext.current
     val launcher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
-        onResult = { },
+        onResult = { granted -> if (!granted) onDenied() },
     )
     LaunchedEffect(enabled) {
         if (!enabled) return@LaunchedEffect

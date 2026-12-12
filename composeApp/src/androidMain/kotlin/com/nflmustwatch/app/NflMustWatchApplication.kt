@@ -45,7 +45,11 @@ class NflMustWatchApplication : Application() {
         DigestNotifier.createChannel(this)
         scope.launch {
             suspendRunCatching {
-                DigestScheduler.sync(this@NflMustWatchApplication, preferences.current())
+                DigestScheduler.sync(
+                    context = this@NflMustWatchApplication,
+                    settings = preferences.current(),
+                    replaceExisting = false,
+                )
             }
         }
     }

@@ -50,7 +50,7 @@ private const val TAB_MUST_WATCH = 1
 
 /** Root Compose entry point. */
 @Composable
-fun App(startOnMustWatch: Boolean = false) {
+fun App(mustWatchTrigger: Int = 0) {
     val logoLoader = if (AppServices.isInstalled) AppServices.graph.logoLoader else null
     CompositionLocalProvider(LocalTeamLogoLoader provides logoLoader) {
         NflMustWatchTheme {
@@ -63,10 +63,16 @@ fun App(startOnMustWatch: Boolean = false) {
                 // keeps the detail screen typed, and there is nothing to parse or to get wrong.
                 var selectedGame by remember { mutableStateOf<Game?>(null) }
 
+                LaunchedEffect(mustWatchTrigger) {
+                    if (mustWatchTrigger > 0) {
+                        navController.popBackStack(Routes.HOME, inclusive = false)
+                    }
+                }
+
                 NavHost(navController = navController, startDestination = Routes.HOME) {
                     composable(Routes.HOME) {
                         HomeScreen(
-                            startOnMustWatch = startOnMustWatch,
+                            mustWatchTrigger = mustWatchTrigger,
                             onGameClick = { game ->
                                 selectedGame = game
                                 navController.navigate(Routes.GAME)
@@ -111,13 +117,19 @@ fun App(startOnMustWatch: Boolean = false) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun HomeScreen(
-    startOnMustWatch: Boolean,
+    mustWatchTrigger: Int,
     onGameClick: (Game) -> Unit,
     onSettingsClick: () -> Unit,
 ) {
     val graph = AppServices.graph
     var tab by rememberSaveable {
-        mutableStateOf(if (startOnMustWatch) TAB_MUST_WATCH else TAB_SCHEDULE)
+        mutableStateOf(if (mustWatchTrigger > 0) TAB_MUST_WATCH else TAB_SCHEDULE)
+    }
+
+    LaunchedEffect(mustWatchTrigger) {
+        if (mustWatchTrigger > 0) {
+            tab = TAB_MUST_WATCH
+        }
     }
 
     Scaffold(

@@ -33,13 +33,16 @@ object DigestNotifier {
             description = context.getString(R.string.digest_channel_description)
             setShowBadge(true)
         }
-        context.getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+        context.getSystemService(
+            NotificationManager::class.java,
+        )?.createNotificationChannel(channel)
     }
 
-    fun show(context: Context, digest: MustWatchDigest.Digest) {
-        if (digest.isEmpty) return
+    /** Posts the notification if enabled and non-empty; returns true when actually posted. */
+    fun show(context: Context, digest: MustWatchDigest.Digest): Boolean {
+        if (digest.isEmpty) return false
         val manager = NotificationManagerCompat.from(context)
-        if (!manager.areNotificationsEnabled()) return
+        if (!manager.areNotificationsEnabled()) return false
 
         val lines = digest.games.map { entry ->
             "${entry.matchup} · ${Labels.verdict(entry.verdict)}"
@@ -71,6 +74,6 @@ object DigestNotifier {
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .build()
 
-        runCatching { manager.notify(NOTIFICATION_ID, notification) }
+        return runCatching { manager.notify(NOTIFICATION_ID, notification) }.isSuccess
     }
 }

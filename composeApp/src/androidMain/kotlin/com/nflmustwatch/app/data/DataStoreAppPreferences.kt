@@ -53,6 +53,10 @@ class DataStoreAppPreferences(context: Context) : AppPreferences {
         store.edit { it[Keys.actionDigestMinimum] = minimum.name }
     }
 
+    override suspend fun setLastDigestDate(date: String) {
+        store.edit { it[Keys.lastDigestDate] = date }
+    }
+
     override suspend fun reveal(gameId: String) {
         store.edit { preferences ->
             preferences[Keys.revealed] = preferences[Keys.revealed].orEmpty() + gameId
@@ -75,6 +79,7 @@ class DataStoreAppPreferences(context: Context) : AppPreferences {
             digestEnabled = this[Keys.digestEnabled] ?: defaults.digestEnabled,
             digestHour = (this[Keys.digestHour] ?: defaults.digestHour).coerceIn(0, 23),
             actionDigestMinimum = actionMinimum,
+            lastDigestDate = this[Keys.lastDigestDate],
             revealedGameIds = this[Keys.revealed].orEmpty(),
         )
     }
@@ -84,6 +89,7 @@ class DataStoreAppPreferences(context: Context) : AppPreferences {
         val digestEnabled = booleanPreferencesKey("digest_enabled")
         val digestHour = intPreferencesKey("digest_hour")
         val actionDigestMinimum = stringPreferencesKey("action_digest_minimum")
+        val lastDigestDate = stringPreferencesKey("last_digest_date")
         val revealed = stringSetPreferencesKey("revealed_games")
     }
 }

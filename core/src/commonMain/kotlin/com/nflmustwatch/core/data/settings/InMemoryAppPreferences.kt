@@ -27,6 +27,9 @@ class InMemoryAppPreferences(initial: UserSettings = UserSettings()) : AppPrefer
     override suspend fun setActionDigestMinimum(minimum: ActionDigestMinimum) =
         state.update { it.copy(actionDigestMinimum = minimum) }
 
+    override suspend fun setLastDigestDate(date: String) =
+        state.update { it.copy(lastDigestDate = date) }
+
     override suspend fun reveal(gameId: String) =
         state.update { it.copy(revealedGameIds = it.revealedGameIds + gameId) }
 

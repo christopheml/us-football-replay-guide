@@ -13,24 +13,30 @@ import kotlinx.coroutines.launch
 
 class SettingsViewModel(private val preferences: AppPreferences) : ViewModel() {
 
-    private val _state = MutableStateFlow(UserSettings())
-    val state: StateFlow<UserSettings> = _state.asStateFlow()
+    data class UiState(val settings: UserSettings = UserSettings(), val loaded: Boolean = false)
+
+    private val _state = MutableStateFlow(UiState())
+    val state: StateFlow<UiState> = _state.asStateFlow()
 
     init {
         viewModelScope.launch {
             preferences.settings.collect { settings ->
-                _state.value = settings
-                // Keep the background job in step with whatever the user just changed.
-                syncDigestSchedule(settings)
+                _state.value = UiState(settings = settings, loaded = true)
             }
         }
     }
 
     fun setSpoilerFree(enabled: Boolean) = update { preferences.setSpoilerFree(enabled) }
 
-    fun setDigestEnabled(enabled: Boolean) = update { preferences.setDigestEnabled(enabled) }
+    fun setDigestEnabled(enabled: Boolean) = update {
+        preferences.setDigestEnabled(enabled)
+        syncDigestSchedule(preferences.current())
+    }
 
-    fun setDigestHour(hour: Int) = update { preferences.setDigestHour(hour) }
+    fun setDigestHour(hour: Int) = update {
+        preferences.setDigestHour(hour)
+        syncDigestSchedule(preferences.current())
+    }
 
     fun setActionDigestMinimum(minimum: ActionDigestMinimum) =
         update { preferences.setActionDigestMinimum(minimum) }

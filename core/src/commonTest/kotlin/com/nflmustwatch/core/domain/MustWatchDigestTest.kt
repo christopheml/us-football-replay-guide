@@ -163,4 +163,20 @@ class MustWatchDigestTest {
 
         assertEquals(LocalDate(2025, 9, 21), repository.requestedDate)
     }
+
+    @Test
+    fun `forYesterday uses calendar days across DST fall-back`() = runTest {
+        val repository = FakeRepository(games)
+        // Nov 2, 2025 is a 25-hour DST fall-back Sunday in America/New_York.
+        // At 23:30 EST (2025-11-03T04:30:00Z), subtracting 24h would still land on Nov 2.
+        val clock = object : Clock {
+            override fun now(): Instant = Instant.parse("2025-11-03T04:30:00Z")
+        }
+
+        val digest = MustWatchDigest(repository, InMemoryAppPreferences(), clock)
+            .forYesterday(timeZone)
+
+        assertEquals(LocalDate(2025, 11, 2), digest.generatedOn)
+        assertEquals(LocalDate(2025, 11, 1), repository.requestedDate)
+    }
 }

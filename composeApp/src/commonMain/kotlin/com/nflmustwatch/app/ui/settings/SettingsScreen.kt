@@ -26,6 +26,9 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -43,8 +46,12 @@ fun SettingsScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val settings by viewModel.state.collectAsState()
-    RequestDigestPermission(enabled = settings.digestEnabled)
+    val uiState by viewModel.state.collectAsState()
+    val settings = uiState.settings
+    RequestDigestPermission(
+        enabled = uiState.loaded && settings.digestEnabled,
+        onDenied = { viewModel.setDigestEnabled(false) },
+    )
 
     Scaffold(
         modifier = modifier,
@@ -85,13 +92,17 @@ fun SettingsScreen(
                 )
 
                 if (settings.digestEnabled) {
+                    var draftHour by remember(settings.digestHour) {
+                        mutableFloatStateOf(settings.digestHour.toFloat())
+                    }
                     LabelledSlider(
                         title = Strings.settingsDigestHour,
-                        value = Formatting.hourLabel(settings.digestHour),
-                        position = settings.digestHour.toFloat(),
+                        value = Formatting.hourLabel(draftHour.roundToInt()),
+                        position = draftHour,
                         range = 5f..12f,
                         steps = 6,
-                        onChange = { viewModel.setDigestHour(it.roundToInt()) },
+                        onChange = { draftHour = it },
+                        onChangeFinished = { viewModel.setDigestHour(draftHour.roundToInt()) },
                     )
                     Column(
                         modifier = Modifier.fillMaxWidth(),
@@ -178,6 +189,7 @@ private fun LabelledSlider(
     range: ClosedFloatingPointRange<Float>,
     steps: Int,
     onChange: (Float) -> Unit,
+    onChangeFinished: () -> Unit,
     subtitle: String? = null,
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
@@ -195,6 +207,7 @@ private fun LabelledSlider(
         Slider(
             value = position,
             onValueChange = onChange,
+            onValueChangeFinished = onChangeFinished,
             valueRange = range,
             steps = steps,
         )
