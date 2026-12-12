@@ -5,6 +5,7 @@ import com.nflmustwatch.core.data.remote.dto.ScoreboardDto
 import com.nflmustwatch.core.data.remote.dto.TeamDto
 import com.nflmustwatch.core.model.GameState
 import com.nflmustwatch.core.model.SeasonPhase
+import com.nflmustwatch.core.model.SeasonWeek
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -112,5 +113,49 @@ class EspnScheduleMapperTest {
             TeamDto(id = "1", abbreviation = "ATL", logo = "   ").toTeam()
         }
         assertNull(withBlankLogo.logoUrl)
+    }
+
+    @Test
+    fun `handles JsonNull ids and zero-default season or week fields via fallbackWeek`() {
+        val payload = """
+        {
+          "season": { "year": 0, "type": 4 },
+          "week": { "number": 0 },
+          "events": [
+            {
+              "id": null,
+              "date": "2025-09-21T20:05Z",
+              "competitions": [{
+                "competitors": [
+                  { "id": "1", "homeAway": "home", "team": { "id": "1", "abbreviation": "SEA" } },
+                  { "id": "2", "homeAway": "away", "team": { "id": "2", "abbreviation": "SF" } }
+                ]
+              }]
+            },
+            {
+              "id": 401999,
+              "date": "2025-09-21T20:05Z",
+              "season": { "year": 0, "type": 4 },
+              "week": { "number": 0 },
+              "competitions": [{
+                "competitors": [
+                  { "id": "1", "homeAway": "home", "score": null, "team": { "id": "1", "abbreviation": "SEA" } },
+                  { "id": "2", "homeAway": "away", "score": null, "team": { "id": "2", "abbreviation": "SF" } }
+                ]
+              }]
+            }
+          ]
+        }
+        """.trimIndent()
+
+        val fallback = SeasonWeek(2025, SeasonPhase.POSTSEASON, 5)
+        val parsed = EspnScheduleMapper.toGames(
+            scoreboard = espnJson.decodeFromString(ScoreboardDto.serializer(), payload),
+            fallbackWeek = fallback,
+        )
+
+        assertEquals(1, parsed.size, "events with null/blank ids must be dropped")
+        assertEquals("401999", parsed.single().id)
+        assertEquals(fallback, parsed.single().week)
     }
 }

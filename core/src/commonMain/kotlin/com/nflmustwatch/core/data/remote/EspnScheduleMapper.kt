@@ -28,18 +28,25 @@ internal object EspnScheduleMapper {
         scoreboard: ScoreboardDto,
         fallbackWeek: SeasonWeek?,
     ): Game? {
+        if (event.id.isBlank()) return null
         val competition = event.competitions.firstOrNull() ?: return null
         val kickoff = parseInstant(competition.date ?: event.date) ?: return null
         val home = competition.competitors.firstOrNull { it.homeAway == "home" } ?: return null
         val away = competition.competitors.firstOrNull { it.homeAway == "away" } ?: return null
 
         val week = SeasonWeek(
-            year = event.season?.year ?: scoreboard.season?.year ?: fallbackWeek?.year ?: 0,
-            phase = SeasonPhase.fromEspnSeasonType(
-                event.season?.type ?: scoreboard.season?.type ?: fallbackWeek?.phase?.espnSeasonType
-                    ?: 2,
-            ),
-            number = event.week?.number ?: scoreboard.week?.number ?: fallbackWeek?.number ?: 0,
+            year = event.season?.year?.takeIf { it > 0 }
+                ?: scoreboard.season?.year?.takeIf { it > 0 }
+                ?: fallbackWeek?.year
+                ?: 0,
+            phase = event.season?.type?.let(SeasonPhase::fromEspnSeasonTypeOrNull)
+                ?: scoreboard.season?.type?.let(SeasonPhase::fromEspnSeasonTypeOrNull)
+                ?: fallbackWeek?.phase
+                ?: SeasonPhase.REGULAR,
+            number = event.week?.number?.takeIf { it > 0 }
+                ?: scoreboard.week?.number?.takeIf { it > 0 }
+                ?: fallbackWeek?.number
+                ?: 0,
         )
 
         val status = toStatus(competition)

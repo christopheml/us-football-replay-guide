@@ -45,12 +45,12 @@ internal class DefaultGameRepository(
         suspendRunCatching {
             val scoreboard = api.currentScoreboard()
             val season = scoreboard.season ?: error("no season in scoreboard")
-            val number = scoreboard.week?.number ?: error("no week in scoreboard")
-            SeasonWeek(
-                year = season.year,
-                phase = SeasonPhase.fromEspnSeasonType(season.type),
-                number = number,
-            )
+            val year = season.year.takeIf { it > 0 } ?: error("invalid season year")
+            val phase = SeasonPhase.fromEspnSeasonTypeOrNull(season.type)
+                ?: error("unsupported season type ${season.type}")
+            val number = scoreboard.week?.number?.takeIf { it > 0 }
+                ?: error("no valid week in scoreboard")
+            SeasonWeek(year = year, phase = phase, number = number)
         }.getOrElse { SeasonCalendar.estimateWeek(clock.now(), SeasonCalendar.NflTimeZone) }
     }
 

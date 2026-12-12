@@ -4,6 +4,7 @@ import com.nflmustwatch.core.model.ActionScore
 import com.nflmustwatch.core.model.ActionScoreLine
 import com.nflmustwatch.core.model.ActionVerdict
 import com.nflmustwatch.core.model.GameInsights
+import kotlin.math.abs
 
 /**
  * Tunable parameters for [ActionScoreCalculator].
@@ -37,6 +38,57 @@ data class ActionScoreConfig(
     val highlightsThreshold: Double = 50.0,
     val blowoutHighlightsPositiveFloor: Double = 75.0,
 ) {
+    init {
+        val schedules = listOf(
+            touchdowns,
+            returnTouchdowns,
+            safeties,
+            turnovers,
+            turnoversOnDowns,
+            longFourthDownConversions,
+            bigPlays30Plus,
+            explosivePlays20To29,
+            sacks,
+            passesDefended,
+            longFieldGoals,
+            standoutPerformances,
+        )
+        require(schedules.all { list -> list.all { it.isFinite() && it >= 0.0 } }) {
+            "Positive point schedules must contain finite non-negative values"
+        }
+        require(puntFranchisePerTeam >= 0 && penaltyFranchisePerTeam >= 0) {
+            "Franchise allowances must be non-negative"
+        }
+        require(excessPuntPenalty.isFinite() && excessPuntPenalty >= 0.0) {
+            "excessPuntPenalty must be finite and non-negative"
+        }
+        require(excessPenaltyPenalty.isFinite() && excessPenaltyPenalty >= 0.0) {
+            "excessPenaltyPenalty must be finite and non-negative"
+        }
+        require(
+            minSuspenseMultiplier.isFinite() &&
+                maxSuspenseMultiplier.isFinite() &&
+                minSuspenseMultiplier > 0.0 &&
+                maxSuspenseMultiplier >= minSuspenseMultiplier,
+        ) {
+            "Suspense multipliers must be finite with 0 < min <= max"
+        }
+        require(
+            highlightsThreshold.isFinite() &&
+                condensedThreshold.isFinite() &&
+                twoStarsThreshold.isFinite() &&
+                threeStarsThreshold.isFinite() &&
+                highlightsThreshold <= condensedThreshold &&
+                condensedThreshold <= twoStarsThreshold &&
+                twoStarsThreshold <= threeStarsThreshold,
+        ) {
+            "Verdict thresholds must be finite and non-decreasing"
+        }
+        require(blowoutHighlightsPositiveFloor.isFinite()) {
+            "blowoutHighlightsPositiveFloor must be finite"
+        }
+    }
+
     companion object {
         val Default = ActionScoreConfig()
     }
@@ -115,17 +167,20 @@ class ActionScoreCalculator(private val config: ActionScoreConfig = ActionScoreC
             }
         }
 
-        val positivePoints = positiveLines.sumOf { it.points }
-        val negativePoints = negativeLines.sumOf { it.points }
-        val netBeforeSuspense = positivePoints - negativePoints
+        val positivePoints = positiveLines.sumOf { it.points }.takeIf { it.isFinite() } ?: 0.0
+        val negativePoints = negativeLines.sumOf { it.points }.takeIf { it.isFinite() } ?: 0.0
+        val netBeforeSuspense = (positivePoints - negativePoints).takeIf { it.isFinite() } ?: 0.0
         val suspenseMultiplier = suspenseMultiplier(insights)
+            .takeIf { it.isFinite() } ?: config.minSuspenseMultiplier
         // Never multiply a negative net score: a close awful game should not become even more
         // negative for being close.
-        val value = if (netBeforeSuspense > 0.0) {
-            netBeforeSuspense * suspenseMultiplier
-        } else {
-            netBeforeSuspense
-        }
+        val value = (
+            if (netBeforeSuspense > 0.0) {
+                netBeforeSuspense * suspenseMultiplier
+            } else {
+                netBeforeSuspense
+            }
+            ).takeIf { it.isFinite() } ?: 0.0
 
         val blowout = isBlowout(insights)
         val rawVerdict = when {
@@ -137,7 +192,7 @@ class ActionScoreCalculator(private val config: ActionScoreConfig = ActionScoreC
 
             value >= config.highlightsThreshold -> ActionVerdict.HIGHLIGHTS_ONLY
 
-            blowout && positivePoints >= config.blowoutHighlightsPositiveFloor ->
+            blowout && netBeforeSuspense >= config.blowoutHighlightsPositiveFloor ->
                 ActionVerdict.HIGHLIGHTS_ONLY
 
             else -> ActionVerdict.SKIP
@@ -161,9 +216,10 @@ class ActionScoreCalculator(private val config: ActionScoreConfig = ActionScoreC
     }
 
     private fun suspenseMultiplier(insights: GameInsights): Double {
+        val margin = abs(insights.finalMargin)
         val ratio = WeightedAverage().apply {
             add(0.35, insights.competitiveQ4Fraction)
-            add(0.20, 1.0 - ramp(insights.finalMargin, 1, 17))
+            add(0.20, 1.0 - ramp(margin, 1, 17))
             add(0.15, ramp(insights.leadChanges, 1, 6))
             add(0.10, ramp(insights.largestComeback, 7, 17))
             add(0.10, insights.decidedLate)
@@ -174,11 +230,12 @@ class ActionScoreCalculator(private val config: ActionScoreConfig = ActionScoreC
     }
 
     private fun isBlowout(insights: GameInsights): Boolean {
-        val q4 = insights.competitiveQ4Fraction
+        val margin = abs(insights.finalMargin)
+        val q4 = insights.competitiveQ4Fraction?.takeIf { it.isFinite() }?.coerceIn(0.0, 1.0)
         return if (q4 != null) {
-            (insights.finalMargin >= 17 && q4 < 0.25) || (insights.finalMargin >= 10 && q4 < 0.10)
+            (margin >= 17 && q4 < 0.25) || (margin >= 10 && q4 < 0.10)
         } else {
-            insights.finalMargin >= 17
+            margin >= 17
         }
     }
 }

@@ -102,7 +102,10 @@ internal data class WinProbabilityDto(
 )
 
 @Serializable
-internal data class DrivesDto(val previous: List<DriveDto> = emptyList())
+internal data class DrivesDto(
+    val previous: List<DriveDto> = emptyList(),
+    val current: DriveDto? = null,
+)
 
 @Serializable
 internal data class DriveDto(val plays: List<PlayDto> = emptyList())

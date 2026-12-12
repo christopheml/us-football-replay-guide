@@ -18,7 +18,7 @@ data class StandoutPerformance(
 
 /**
  * The raw, objective facts extracted from a finished game's box score and play-by-play. The
- * scoring engine turns these into an [InterestScore]; keeping the two apart makes the weights
+ * scoring engine turns these into an [ActionScore]; keeping the two apart makes the weights
  * easy to tune and to unit test.
  *
  * Fields are nullable when the upstream feed did not provide the underlying data, so that a

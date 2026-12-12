@@ -213,7 +213,7 @@ internal object EspnBoxScoreParser {
     }
 
     private fun AthleteStatsDto.number(group: PlayerStatGroupDto, label: String): Double? =
-        raw(group, label)?.replace(",", "")?.toDoubleOrNull()
+        raw(group, label)?.replace(",", "")?.toDoubleOrNull()?.takeIf { it.isFinite() }
 
     private const val MIN_PASSING_ATTEMPTS = 15
 }

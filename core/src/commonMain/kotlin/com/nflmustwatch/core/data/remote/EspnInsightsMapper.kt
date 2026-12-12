@@ -26,15 +26,22 @@ internal object EspnInsightsMapper {
         if (homeScore == null || awayScore == null) return null
 
         val scoringPlays = summary.scoringPlays
-        val plays = summary.drives?.previous.orEmpty().flatMap { it.plays }
+        val hasScoringData = scoringPlays.isNotEmpty() || homeScore + awayScore == 0
+        val knownScoringPlays = scoringPlays.takeIf { hasScoringData }
+        val plays = collectPlays(summary)
         val period = competition?.status?.period ?: game?.status?.period ?: 4
         val overtime = period > 4 || game?.status?.wentToOvertime == true
 
         val swings = scoringSwings(scoringPlays)
         val homeWon = homeScore > awayScore
         val margin = abs(homeScore - awayScore)
+        val goAheadWasLate = when {
+            homeScore > awayScore -> swings.lastHomeGoAheadWasLate
+            awayScore > homeScore -> swings.lastAwayGoAheadWasLate
+            else -> false
+        }
 
-        val touchdowns = scoringPlays.takeIf { it.isNotEmpty() }?.count { it.isTouchdown() }
+        val touchdowns = knownScoringPlays?.count { it.isTouchdown() }
         val teamStats = summary.boxscore?.teams.orEmpty()
         val performances = EspnBoxScoreParser.standoutPerformances(summary)
 
@@ -50,23 +57,28 @@ internal object EspnInsightsMapper {
                 homeWon -> swings.largestHomeDeficit
                 else -> swings.largestAwayDeficit
             },
-            decidedLate = overtime || swings.lastLeadChangeWasLate,
+            decidedLate = overtime || goAheadWasLate,
             touchdowns = touchdowns,
-            returnTouchdowns = scoringPlays.takeIf { it.isNotEmpty() }
-                ?.count { it.isTouchdown() && it.isReturn() },
-            longTouchdowns = scoringPlays.takeIf { it.isNotEmpty() }
-                ?.count { it.isTouchdown() && (yardsOf(it.text) ?: 0) >= LONG_TOUCHDOWN_YARDS },
+            returnTouchdowns = knownScoringPlays?.count { it.isTouchdown() && it.isReturn() },
+            longTouchdowns = knownScoringPlays?.count {
+                it.isTouchdown() && (yardsOf(it.text) ?: 0) >= LONG_TOUCHDOWN_YARDS
+            },
             bigPlays = plays.takeIf { it.isNotEmpty() }
                 ?.count { it.isScrimmagePlayOf(BIG_PLAY_YARDS) },
             explosivePlays = plays.takeIf { it.isNotEmpty() }
                 ?.count { it.isScrimmagePlayOf(EXPLOSIVE_PLAY_YARDS) },
-            turnovers = teamStats.takeIf { it.isNotEmpty() }
-                ?.sumOf { team -> team.statValue("turnovers")?.toIntOrNull() ?: 0 },
-            sacks = teamStats.takeIf { it.isNotEmpty() }?.sumOf { team ->
-                // Reported as `Sacks-Yards Lost`, e.g. `3-21`.
-                (team.statValue("sacksYardsLost") ?: team.statValue("sacks"))
-                    ?.substringBefore('-')?.trim()?.toIntOrNull() ?: 0
-            },
+            turnovers = teamStats
+                .mapNotNull { team -> team.statValue("turnovers")?.toIntOrNull() }
+                .takeIf { it.isNotEmpty() }
+                ?.sum(),
+            sacks = teamStats
+                .mapNotNull { team ->
+                    // Reported as `Sacks-Yards Lost`, e.g. `3-21`.
+                    (team.statValue("sacksYardsLost") ?: team.statValue("sacks"))
+                        ?.substringBefore('-')?.trim()?.toIntOrNull()
+                }
+                .takeIf { it.isNotEmpty() }
+                ?.sum(),
             excitementIndex = excitementIndex(summary),
             biggestSwing = biggestSwing(summary),
             bestPasserRating = EspnBoxScoreParser.bestPasserRating(summary),
@@ -97,12 +109,22 @@ internal object EspnInsightsMapper {
             longFourthDownConversions = plays
                 .takeIf { list -> list.any { it.start?.down != null } }
                 ?.count { it.isLongFourthDownConversion() },
-            longFieldGoals = scoringPlays.takeIf { it.isNotEmpty() }?.count {
+            longFieldGoals = knownScoringPlays?.count {
                 it.isFieldGoal() && (yardsOf(it.text) ?: 0) >= LONG_FIELD_GOAL_YARDS
             },
-            safeties = scoringPlays.takeIf { it.isNotEmpty() }?.count { it.isSafety() },
+            safeties = knownScoringPlays?.count { it.isSafety() },
             competitiveQ4Fraction = competitiveQ4Fraction(summary, plays),
         )
+    }
+
+    private fun collectPlays(summary: SummaryDto): List<PlayDto> {
+        val raw = summary.drives?.previous.orEmpty().flatMap { it.plays } +
+            summary.drives?.current?.plays.orEmpty()
+        val seenIds = mutableSetOf<String>()
+        return raw.filter { play ->
+            val id = play.id?.takeIf { it.isNotBlank() }
+            id == null || seenIds.add(id)
+        }
     }
 
     private fun hasWinningRecord(game: Game): Boolean {
@@ -118,20 +140,24 @@ internal object EspnInsightsMapper {
         val timesTied: Int,
         val largestHomeDeficit: Int,
         val largestAwayDeficit: Int,
-        val lastLeadChangeWasLate: Boolean,
+        val lastHomeGoAheadWasLate: Boolean,
+        val lastAwayGoAheadWasLate: Boolean,
     )
 
     /**
      * Walks the scoring plays in order, tracking who is ahead. Taking the first lead of the game
-     * is not a lead change; going from behind to ahead is.
+     * is not a lead change; going from behind to ahead is. Go-ahead scores from tied or behind are
+     * tracked independently so tied walk-offs still register as decided late.
      */
     private fun scoringSwings(plays: List<ScoringPlayDto>): Swings {
+        var prevDiff = 0
         var leader = 0
         var leadChanges = 0
         var timesTied = 0
         var largestHomeDeficit = 0
         var largestAwayDeficit = 0
-        var lastLeadChangeLate = false
+        var lastHomeGoAheadLate = false
+        var lastAwayGoAheadLate = false
 
         plays.forEach { play ->
             val diff = play.homeScore - play.awayScore
@@ -143,9 +169,14 @@ internal object EspnInsightsMapper {
             if (newLeader == 0 && leader != 0) timesTied++
             if (newLeader != 0 && leader != 0 && newLeader != leader) {
                 leadChanges++
-                lastLeadChangeLate = play.isInsideFinalTwoMinutes()
+            }
+            if (diff > 0 && prevDiff <= 0) {
+                lastHomeGoAheadLate = play.isInsideFinalTwoMinutes()
+            } else if (diff < 0 && prevDiff >= 0) {
+                lastAwayGoAheadLate = play.isInsideFinalTwoMinutes()
             }
             if (newLeader != 0) leader = newLeader
+            prevDiff = diff
             if (diff < 0) largestHomeDeficit = max(largestHomeDeficit, -diff)
             if (diff > 0) largestAwayDeficit = max(largestAwayDeficit, diff)
         }
@@ -154,7 +185,8 @@ internal object EspnInsightsMapper {
             timesTied = timesTied,
             largestHomeDeficit = largestHomeDeficit,
             largestAwayDeficit = largestAwayDeficit,
-            lastLeadChangeWasLate = lastLeadChangeLate,
+            lastHomeGoAheadWasLate = lastHomeGoAheadLate,
+            lastAwayGoAheadWasLate = lastAwayGoAheadLate,
         )
     }
 
@@ -218,10 +250,14 @@ internal object EspnInsightsMapper {
             type?.abbreviation.equals("TD", ignoreCase = true) ||
             type?.text?.contains("Touchdown", ignoreCase = true) == true
 
-    private fun ScoringPlayDto.isFieldGoal(): Boolean =
-        scoringType?.name?.equals("field-goal", ignoreCase = true) == true ||
+    private fun ScoringPlayDto.isFieldGoal(): Boolean {
+        if (isTouchdown() || isReturn()) return false
+        val typeText = type?.text?.lowercase()
+        if (typeText != null && ("missed" in typeText || "blocked" in typeText)) return false
+        return scoringType?.name?.equals("field-goal", ignoreCase = true) == true ||
             type?.abbreviation.equals("FG", ignoreCase = true) ||
-            type?.text?.contains("Field Goal", ignoreCase = true) == true
+            typeText?.contains("field goal") == true
+    }
 
     private fun ScoringPlayDto.isSafety(): Boolean =
         scoringType?.name?.equals("safety", ignoreCase = true) == true ||
@@ -254,11 +290,14 @@ internal object EspnInsightsMapper {
         if (down != 4 || distance <= LONG_FOURTH_DOWN_MIN_YARDS) return false
         val label = type?.text?.lowercase() ?: return false
         if (NON_SCRIMMAGE_PLAY_KEYWORDS.any { it in label }) return false
+        val haystack = listOfNotNull(label, text?.lowercase()).joinToString(" ")
+        if (DEFENSIVE_SCORE_KEYWORDS.any { it in haystack }) return false
+        val startTeamId = start.team?.id?.takeIf { it.isNotBlank() }
+        val endTeamId = end?.team?.id?.takeIf { it.isNotBlank() }
+        if (startTeamId != null && endTeamId != null && startTeamId != endTeamId) return false
         if (scoringPlay) return true
-        val sameTeam = start.team?.id != null &&
-            start.team.id.isNotEmpty() &&
-            start.team.id == end?.team?.id
-        return end?.down == 1 && (sameTeam || statYardage >= distance)
+        val sameTeam = startTeamId != null && startTeamId == endTeamId
+        return end?.down == 1 && (sameTeam || (endTeamId == null && statYardage >= distance))
     }
 
     /** `1:23` -> 83 seconds. */
@@ -283,6 +322,12 @@ internal object EspnInsightsMapper {
         "kickoff return",
         "blocked",
         "pick-six",
+    )
+
+    private val DEFENSIVE_SCORE_KEYWORDS = RETURN_KEYWORDS + listOf(
+        "safety",
+        "interception",
+        "fumble recovery",
     )
 
     private val NON_SCRIMMAGE_PLAY_KEYWORDS = listOf(

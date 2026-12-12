@@ -56,5 +56,5 @@ data class ActionScore(
     val negativeLines: List<ActionScoreLine> = emptyList(),
     val missingSignals: List<String> = emptyList(),
 ) {
-    val roundedValue: Int get() = value.roundToInt()
+    val roundedValue: Int get() = if (value.isFinite()) value.roundToInt() else 0
 }

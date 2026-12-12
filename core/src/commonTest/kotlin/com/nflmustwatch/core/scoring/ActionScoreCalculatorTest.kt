@@ -1,5 +1,6 @@
 package com.nflmustwatch.core.scoring
 
+import com.nflmustwatch.core.model.ActionScore
 import com.nflmustwatch.core.model.ActionVerdict
 import com.nflmustwatch.core.model.GameInsights
 import com.nflmustwatch.core.model.PerformanceCategory
@@ -8,6 +9,7 @@ import com.nflmustwatch.core.text.Labels
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -234,5 +236,92 @@ class ActionScoreCalculatorTest {
         // 5.0 (safety) + 2.5 (50+ FG) + 3.0 (4th >2y) + 2.5 (4th stop) = 13.0
         assertTrue(abs(diff - 13.0) < 0.001, "expected +13.0, got $diff")
         assertFalse(calculator.score(enriched).isBlowout)
+    }
+
+    @Test
+    fun `guards against NaN and non-finite inputs without crashing or producing NaN`() {
+        val withNaN = GameInsights(
+            gameId = "nan-game",
+            totalPoints = 42,
+            finalMargin = -3,
+            touchdowns = 6,
+            bigPlays = 4,
+            explosivePlays = 8,
+            sacks = 5,
+            turnovers = 3,
+            competitiveQ4Fraction = Double.NaN,
+        )
+        val score = calculator.score(withNaN)
+        assertTrue(score.value.isFinite(), "score must stay finite, got ${score.value}")
+        assertTrue(score.suspenseMultiplier.isFinite())
+        assertFalse(score.isBlowout, "abs(-3) must not look like a blowout")
+        assertEquals(0.0, ramp(Double.NaN, 0.0, 10.0))
+        assertEquals(0.0, ramp(Double.POSITIVE_INFINITY, 0.0, 10.0))
+
+        val avg = WeightedAverage().apply {
+            add(0.5, Double.NaN)
+            add(-1.0, 0.8)
+            add(0.0, 0.8)
+            add(0.5, 0.6)
+        }
+        assertEquals(0.6, avg.valueOrNull())
+
+        val nanScore = ActionScore(
+            value = Double.NaN,
+            verdict = ActionVerdict.SKIP,
+            positivePoints = 0.0,
+            negativePoints = 0.0,
+            netBeforeSuspense = 0.0,
+            suspenseMultiplier = 1.0,
+            isBlowout = false,
+            cappedByBlowout = false,
+        )
+        assertEquals(0, nanScore.roundedValue)
+    }
+
+    @Test
+    fun `rejects invalid ActionScoreConfig parameters`() {
+        assertFailsWith<IllegalArgumentException> {
+            ActionScoreConfig(touchdowns = listOf(Double.NaN))
+        }
+        assertFailsWith<IllegalArgumentException> {
+            ActionScoreConfig(minSuspenseMultiplier = 1.5, maxSuspenseMultiplier = 1.0)
+        }
+        assertFailsWith<IllegalArgumentException> {
+            ActionScoreConfig(condensedThreshold = 80.0, twoStarsThreshold = 75.0)
+        }
+    }
+
+    @Test
+    fun `sloppy blowout does not outrank a closer game with identical action stats`() {
+        val sloppyBlowout = GameInsights(
+            gameId = "sloppy-blowout",
+            totalPoints = 45,
+            finalMargin = 24,
+            touchdowns = 8,
+            returnTouchdowns = 1,
+            longFieldGoals = 1,
+            bigPlays = 6,
+            explosivePlays = 10,
+            sacks = 6,
+            turnovers = 5,
+            teamPunts = listOf(8, 8),
+            teamPenalties = listOf(10, 10),
+            competitiveQ4Fraction = 0.0,
+        )
+        val sloppyClose = sloppyBlowout.copy(
+            gameId = "sloppy-close",
+            finalMargin = 3,
+            competitiveQ4Fraction = 0.7,
+        )
+        val blowoutScore = calculator.score(sloppyBlowout)
+        val closeScore = calculator.score(sloppyClose)
+
+        assertTrue(
+            blowoutScore.positivePoints >= ActionScoreConfig.Default.blowoutHighlightsPositiveFloor,
+        )
+        assertTrue(blowoutScore.netBeforeSuspense < ActionScoreConfig.Default.highlightsThreshold)
+        assertEquals(ActionVerdict.SKIP, blowoutScore.verdict)
+        assertTrue(blowoutScore.verdict.ordinal >= closeScore.verdict.ordinal)
     }
 }

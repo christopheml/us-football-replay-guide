@@ -192,6 +192,32 @@ class DefaultGameRepositoryTest {
     }
 
     @Test
+    fun `falls back to SeasonCalendar when ESPN returns offseason or zero-default currentWeek`() =
+        runTest {
+            val offseasonClock = MutableClock(Instant.parse("2026-05-02T12:00:00Z"))
+            val offseasonPayload =
+                """{"season":{"year":2026,"type":4},"week":{"number":1},"events":[]}"""
+            val offseasonRepo = repository(
+                backend = Backend(scoreboardBody = offseasonPayload),
+                clock = offseasonClock,
+            )
+            assertEquals(
+                SeasonWeek(2025, SeasonPhase.POSTSEASON, 5),
+                offseasonRepo.currentWeek(),
+            )
+
+            val zeroPayload = """{"season":{"year":0,"type":2},"week":{"number":0},"events":[]}"""
+            val zeroRepo = repository(
+                backend = Backend(scoreboardBody = zeroPayload),
+                clock = offseasonClock,
+            )
+            assertEquals(
+                SeasonWeek(2025, SeasonPhase.POSTSEASON, 5),
+                zeroRepo.currentWeek(),
+            )
+        }
+
+    @Test
     fun `propagates cancellation instead of swallowing it as fallback`() = runTest {
         val cancellingClient = HttpClient(
             MockEngine {

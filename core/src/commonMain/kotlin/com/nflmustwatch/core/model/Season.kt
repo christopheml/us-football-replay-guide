@@ -10,8 +10,10 @@ enum class SeasonPhase(val espnSeasonType: Int) {
     ;
 
     companion object {
-        fun fromEspnSeasonType(type: Int): SeasonPhase =
-            entries.firstOrNull { it.espnSeasonType == type } ?: REGULAR
+        fun fromEspnSeasonTypeOrNull(type: Int): SeasonPhase? =
+            entries.firstOrNull { it.espnSeasonType == type }
+
+        fun fromEspnSeasonType(type: Int): SeasonPhase = fromEspnSeasonTypeOrNull(type) ?: REGULAR
     }
 }
 

@@ -5,7 +5,9 @@ import com.nflmustwatch.core.model.PerformanceCategory
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class EspnInsightsMapperTest {
@@ -204,5 +206,152 @@ class EspnInsightsMapperTest {
         // Q4 plays are p4 (0.75), p5 (0.85), p6 (0.96) -> 2/3 competitive.
         val q4 = assertNotNull(parsed.competitiveQ4Fraction)
         assertTrue(abs(q4 - (2.0 / 3.0)) < 0.001, "expected 2/3, got $q4")
+        // Absent team stat keys must stay null instead of defaulting to 0.
+        assertNull(parsed.turnovers)
+        assertNull(parsed.sacks)
+    }
+
+    @Test
+    fun `detects walk-off decidedLate after a tie even without a lead change`() {
+        val payload = """
+        {
+          "header": {
+            "id": "walkoff",
+            "competitions": [{
+              "status": { "period": 4, "type": { "state": "post", "completed": true } },
+              "competitors": [
+                { "id": "1", "homeAway": "home", "score": "24" },
+                { "id": "2", "homeAway": "away", "score": "21" }
+              ]
+            }]
+          },
+          "scoringPlays": [
+            { "type": { "text": "Passing Touchdown", "abbreviation": "TD" },
+              "homeScore": 21, "awayScore": 14,
+              "period": { "number": 3 }, "clock": { "displayValue": "4:00", "value": 240.0 } },
+            { "type": { "text": "Rushing Touchdown", "abbreviation": "TD" },
+              "homeScore": 21, "awayScore": 21,
+              "period": { "number": 4 }, "clock": { "displayValue": "3:15", "value": 195.0 } },
+            { "type": { "text": "Field Goal Good", "abbreviation": "FG" },
+              "text": "Kicker 44 Yd Field Goal",
+              "homeScore": 24, "awayScore": 21,
+              "period": { "number": 4 }, "clock": { "displayValue": "0:03", "value": 3.0 } }
+          ]
+        }
+        """.trimIndent()
+
+        val parsed = assertNotNull(
+            EspnInsightsMapper.toInsights(
+                gameId = "walkoff",
+                summary = espnJson.decodeFromString(SummaryDto.serializer(), payload),
+                game = null,
+            ),
+        )
+        assertEquals(0, parsed.leadChanges)
+        assertEquals(1, parsed.timesTied)
+        assertTrue(parsed.decidedLate, "a tied walk-off must count as decidedLate")
+    }
+
+    @Test
+    fun `treats 0-0 tie scoring stats as zero rather than missing`() {
+        val payload = """
+        {
+          "header": {
+            "id": "nil-nil",
+            "competitions": [{
+              "status": { "period": 5, "type": { "state": "post", "completed": true } },
+              "competitors": [
+                { "id": "1", "homeAway": "home", "score": "0" },
+                { "id": "2", "homeAway": "away", "score": "0" }
+              ]
+            }]
+          },
+          "scoringPlays": []
+        }
+        """.trimIndent()
+
+        val parsed = assertNotNull(
+            EspnInsightsMapper.toInsights(
+                gameId = "nil-nil",
+                summary = espnJson.decodeFromString(SummaryDto.serializer(), payload),
+                game = null,
+            ),
+        )
+        assertEquals(0, parsed.touchdowns)
+        assertEquals(0, parsed.returnTouchdowns)
+        assertEquals(0, parsed.longTouchdowns)
+        assertEquals(0, parsed.longFieldGoals)
+        assertEquals(0, parsed.safeties)
+    }
+
+    @Test
+    fun `merges drives current and filters defensive fourth downs and blocked fg returns`() {
+        val payload = """
+        {
+          "header": {
+            "id": "edges",
+            "competitions": [{
+              "status": { "period": 4, "type": { "state": "post", "completed": true } },
+              "competitors": [
+                { "id": "1", "homeAway": "home", "score": "14" },
+                { "id": "2", "homeAway": "away", "score": "7" }
+              ]
+            }]
+          },
+          "scoringPlays": [
+            { "type": { "text": "Blocked Field Goal Return", "abbreviation": "TD" },
+              "scoringType": { "name": "touchdown" },
+              "text": "Defender 65 Yd Return of Blocked Field Goal",
+              "homeScore": 7, "awayScore": 0,
+              "period": { "number": 2 }, "clock": { "displayValue": "5:00" } },
+            { "type": { "text": "Missed Field Goal Return" },
+              "text": "Returner 105 Yd Missed Field Goal Return",
+              "homeScore": 14, "awayScore": 0,
+              "period": { "number": 3 }, "clock": { "displayValue": "1:00" } }
+          ],
+          "drives": {
+            "previous": [{
+              "plays": [
+                { "id": "dup1", "period": { "number": 4 }, "type": { "text": "Pass Reception" },
+                  "statYardage": 35,
+                  "start": { "down": 4, "distance": 5, "team": { "id": "1" } },
+                  "end": { "down": 1, "distance": 10, "team": { "id": "2" } } },
+                { "id": "pick6", "period": { "number": 4 },
+                  "type": { "text": "Interception Return Touchdown" },
+                  "scoringPlay": true, "statYardage": 40,
+                  "start": { "down": 4, "distance": 7, "team": { "id": "1" } },
+                  "end": { "down": 1, "distance": 10, "team": { "id": "2" } } }
+              ]
+            }],
+            "current": {
+              "plays": [
+                { "id": "dup1", "period": { "number": 4 }, "type": { "text": "Pass Reception" },
+                  "statYardage": 35,
+                  "start": { "down": 4, "distance": 5, "team": { "id": "1" } },
+                  "end": { "down": 1, "distance": 10, "team": { "id": "2" } } },
+                { "id": "cur1", "period": { "number": 4 }, "type": { "text": "Rush" },
+                  "statYardage": 38,
+                  "start": { "down": 4, "distance": 4, "team": { "id": "1" } },
+                  "end": { "down": 1, "distance": 10, "team": { "id": "1" } } }
+              ]
+            }
+          }
+        }
+        """.trimIndent()
+
+        val parsed = assertNotNull(
+            EspnInsightsMapper.toInsights(
+                gameId = "edges",
+                summary = espnJson.decodeFromString(SummaryDto.serializer(), payload),
+                game = null,
+            ),
+        )
+        // dup1 (35), pick6 (40), cur1 (38) — dup1 counted once, cur1 included from drives.current.
+        assertEquals(3, parsed.bigPlays)
+        // Only cur1 is a real offensive 4th-down conversion; dup1 changed possession, pick6 is a defensive TD.
+        assertEquals(1, parsed.longFourthDownConversions)
+        // Blocked and missed field goal returns must not be counted as 50+ yard made field goals.
+        assertEquals(0, parsed.longFieldGoals)
+        assertFalse(parsed.decidedLate)
     }
 }

@@ -18,7 +18,7 @@ internal data class WeekDto(val number: Int = 0)
 
 @Serializable
 internal data class EventDto(
-    @Serializable(with = FlexibleStringSerializer::class) val id: String,
+    @Serializable(with = FlexibleStringSerializer::class) val id: String = "",
     val date: String? = null,
     val name: String? = null,
     val shortName: String? = null,
