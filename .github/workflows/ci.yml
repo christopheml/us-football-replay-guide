@@ -35,4 +35,4 @@ jobs:
           java-version: "26"
       - uses: android-actions/setup-android@v3
       - uses: gradle/actions/setup-gradle@v4
-      - run: ./gradlew :androidApp:assembleDebug
+      - run: ./gradlew :composeApp:testAndroidHostTest :androidApp:assembleDebug

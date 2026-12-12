@@ -1,0 +1,143 @@
+package com.nflmustwatch.app.data
+
+import com.nflmustwatch.core.model.ActionScore
+import com.nflmustwatch.core.model.ActionScoreLine
+import com.nflmustwatch.core.model.ActionSignal
+import com.nflmustwatch.core.model.ActionVerdict
+import com.nflmustwatch.core.model.Game
+import com.nflmustwatch.core.model.GameInsights
+import com.nflmustwatch.core.model.GameResult
+import com.nflmustwatch.core.model.GameState
+import com.nflmustwatch.core.model.GameStatus
+import com.nflmustwatch.core.model.SeasonPhase
+import com.nflmustwatch.core.model.SeasonWeek
+import com.nflmustwatch.core.model.Team
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.nio.file.Files
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.time.Instant
+
+class FileGameDataCacheTest {
+
+    private val week = SeasonWeek(2025, SeasonPhase.REGULAR, 3)
+    private val fetchedAt = Instant.parse("2025-09-22T01:00:00Z")
+
+    private fun sampleGame(id: String = "401772510") = Game(
+        id = id,
+        week = week,
+        kickoff = Instant.parse("2025-09-21T20:05:00Z"),
+        home = Team("26", "SEA", "Seattle Seahawks", "Seahawks", record = "2-1"),
+        away = Team("25", "SF", "San Francisco 49ers", "49ers", record = "1-2"),
+        status = GameStatus(GameState.FINAL, period = 4),
+        result = GameResult(24, 17, "26"),
+    )
+
+    private fun sampleScore() = ActionScore(
+        value = 82.5,
+        verdict = ActionVerdict.WATCH_TWO_STARS,
+        positivePoints = 70.0,
+        negativePoints = 5.0,
+        suspenseMultiplier = 1.27,
+        isBlowout = false,
+        cappedByBlowout = false,
+        positiveLines = listOf(ActionScoreLine(ActionSignal.TOUCHDOWN, 5, 24.0)),
+        negativeLines = listOf(ActionScoreLine(ActionSignal.PUNTS, 2, 5.0, franchise = 3)),
+    )
+
+    private fun sampleInsights(gameId: String = "401772510") = GameInsights(
+        gameId = gameId,
+        totalPoints = 41,
+        finalMargin = 7,
+        touchdowns = 5,
+    )
+
+    private fun withTempDir(block: suspend (File) -> Unit) = runTest {
+        val dir = Files.createTempDirectory("nfl-cache-test").toFile()
+        try {
+            block(dir)
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `persists schedules and ratings atomically across instances with no leftover tmp files`() =
+        withTempDir { dir ->
+            val file = File(dir, "game-cache.json")
+            val writer = FileGameDataCache(file)
+            val game = sampleGame()
+            val score = sampleScore()
+            val insights = sampleInsights()
+
+            writer.putSchedule(week, listOf(game), fetchedAt)
+            writer.putRating(game.id, score, insights, fetchedAt)
+
+            // No temporary files should remain after atomic rename.
+            val tmpFiles = dir.listFiles()?.filter { it.name.endsWith(".tmp") }.orEmpty()
+            assertEquals(emptyList(), tmpFiles)
+
+            val reader = FileGameDataCache(file)
+            val restoredSchedule = assertNotNull(reader.schedule(week))
+            assertEquals(listOf(game), restoredSchedule.games)
+            assertEquals(fetchedAt, restoredSchedule.fetchedAt)
+            assertEquals(game, reader.game(game.id))
+
+            val restoredRating = assertNotNull(reader.rating(game.id))
+            assertEquals(score, restoredRating.actionScore)
+            assertEquals(insights, restoredRating.insights)
+            assertEquals(1, reader.allRatings().size)
+
+            reader.clear()
+            assertNull(reader.schedule(week))
+            assertNull(reader.rating(game.id))
+            assertTrue(!file.exists())
+        }
+
+    @Test
+    fun `recovers cleanly from corrupt json without crashing and allows subsequent writes`() =
+        withTempDir { dir ->
+            val file = File(dir, "game-cache.json")
+            file.writeText("{not valid json!!!")
+
+            val cache = FileGameDataCache(file)
+            assertNull(cache.schedule(week))
+            assertTrue(cache.allRatings().isEmpty())
+
+            val game = sampleGame()
+            cache.putSchedule(week, listOf(game), fetchedAt)
+            assertEquals(listOf(game), FileGameDataCache(file).schedule(week)?.games)
+        }
+
+    @Test
+    fun `does not corrupt or wipe an existing cache file when a caller is cancelled`() =
+        withTempDir { dir ->
+            val file = File(dir, "game-cache.json")
+            val initial = FileGameDataCache(file)
+            val game = sampleGame()
+            initial.putSchedule(week, listOf(game), fetchedAt)
+            initial.putRating(game.id, sampleScore(), sampleInsights(), fetchedAt)
+
+            val freshReader = FileGameDataCache(file)
+            val cancelledJob = Job().apply { cancel(CancellationException("caller cancelled")) }
+            assertFailsWith<CancellationException> {
+                withContext(cancelledJob) {
+                    freshReader.schedule(week)
+                }
+            }
+
+            // Cancelling one caller must propagate CancellationException and leave disk intact.
+            assertTrue(file.exists(), "cache file must not be deleted on cancellation")
+            val restored = assertNotNull(freshReader.rating(game.id))
+            assertEquals(ActionVerdict.WATCH_TWO_STARS, restored.actionScore.verdict)
+            assertEquals(listOf(game), freshReader.schedule(week)?.games)
+        }
+}

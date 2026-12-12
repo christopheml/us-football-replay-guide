@@ -82,5 +82,5 @@ ANDROID_SERIAL=<serial> mise run wifi-debug
 
 ## Intégration continue
 
-- `ci.yml` exécute les tests `:core`, compile `:cli`, assemble `:androidApp:assembleDebug` et vérifie le formatage (`spotlessCheck`) à chaque push et chaque PR.
+- `ci.yml` exécute les tests `:core` et `:composeApp`, compile `:cli`, assemble `:androidApp:assembleDebug` et vérifie le formatage (`spotlessCheck`) à chaque push et chaque PR.
 - `build-apk.yml` publie l'APK release en artefact à chaque merge sur `main`.

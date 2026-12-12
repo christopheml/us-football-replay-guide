@@ -1,5 +1,6 @@
 package com.nflmustwatch.core.scoring
 
+import com.nflmustwatch.core.model.ActionSignal
 import com.nflmustwatch.core.model.ActionVerdict
 import com.nflmustwatch.core.model.GameInsights
 import com.nflmustwatch.core.model.PerformanceCategory
@@ -310,5 +311,90 @@ class ActionScoreCalculatorTest {
         assertTrue(blowoutScore.netBeforeSuspense < ActionScoreConfig.Default.highlightsThreshold)
         assertEquals(ActionVerdict.SKIP, blowoutScore.verdict)
         assertTrue(blowoutScore.verdict.priority >= closeScore.verdict.priority)
+    }
+
+    @Test
+    fun `isBlowout respects exact margin and competitive Q4 boundaries`() {
+        fun blowoutFor(margin: Int, q4: Double?): Boolean = calculator.score(
+            GameInsights(
+                gameId = "b-$margin-$q4",
+                totalPoints = 30,
+                finalMargin = margin,
+                touchdowns = 4,
+                competitiveQ4Fraction = q4,
+            ),
+        ).isBlowout
+
+        // Margin 16/17 with Q4 0.24/0.25 boundary.
+        assertFalse(blowoutFor(16, 0.24))
+        assertTrue(blowoutFor(17, 0.24))
+        assertFalse(blowoutFor(17, 0.25))
+
+        // Margin 9/10 with Q4 0.09/0.10 boundary.
+        assertFalse(blowoutFor(9, 0.09))
+        assertTrue(blowoutFor(10, 0.09))
+        assertFalse(blowoutFor(10, 0.10))
+
+        // Null Q4 falls back to margin >= 17.
+        assertFalse(blowoutFor(16, null))
+        assertTrue(blowoutFor(17, null))
+    }
+
+    @Test
+    fun `records missing ActionSignals accurately and attaches franchises to penalty lines`() {
+        val sparse = calculator.score(
+            GameInsights(
+                gameId = "sparse",
+                totalPoints = 14,
+                finalMargin = 7,
+                touchdowns = 2,
+                bigPlays = 1,
+                explosivePlays = null,
+            ),
+        )
+        assertTrue(ActionSignal.TOUCHDOWN !in sparse.missingSignals)
+        assertTrue(ActionSignal.BIG_PLAY_30_PLUS !in sparse.missingSignals)
+        assertTrue(ActionSignal.EXPLOSIVE_PLAY_20_TO_29 in sparse.missingSignals)
+        assertTrue(ActionSignal.PUNTS in sparse.missingSignals)
+        assertTrue(ActionSignal.PENALTIES in sparse.missingSignals)
+        assertTrue(ActionSignal.SACK in sparse.missingSignals)
+
+        val complete = calculator.score(
+            GameInsights(
+                gameId = "complete",
+                totalPoints = 30,
+                finalMargin = 3,
+                touchdowns = 3,
+                returnTouchdowns = 0,
+                safeties = 0,
+                turnovers = 2,
+                turnoversOnDowns = 1,
+                longFourthDownConversions = 0,
+                bigPlays = 2,
+                explosivePlays = 4,
+                sacks = 4,
+                passesDefended = 6,
+                longFieldGoals = 1,
+                teamPunts = listOf(5, 2),
+                teamPenalties = listOf(6, 3),
+            ),
+        )
+        assertEquals(emptyList(), complete.missingSignals)
+        val puntLine = complete.negativeLines.single { it.signal == ActionSignal.PUNTS }
+        assertEquals(2, puntLine.count)
+        assertEquals(ActionScoreConfig.Default.puntFranchisePerTeam, puntLine.franchise)
+        val penaltyLine = complete.negativeLines.single { it.signal == ActionSignal.PENALTIES }
+        assertEquals(2, penaltyLine.count)
+        assertEquals(ActionScoreConfig.Default.penaltyFranchisePerTeam, penaltyLine.franchise)
+    }
+
+    @Test
+    fun `diminishingSum handles negative counts empty schedules and huge counts in O(schedule)`() {
+        val schedule = listOf(5.0, 3.0, 1.0)
+        assertEquals(0.0, diminishingSum(-5, schedule))
+        assertEquals(0.0, diminishingSum(0, schedule))
+        assertEquals(0.0, diminishingSum(10, emptyList()))
+        // 5 + 3 + 1 + 999_997 * 1.0 = 1_000_006.0
+        assertEquals(1_000_006.0, diminishingSum(1_000_000, schedule))
     }
 }

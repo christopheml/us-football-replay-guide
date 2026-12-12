@@ -1,0 +1,139 @@
+package com.nflmustwatch.app.ui.mustwatch
+
+import com.nflmustwatch.core.data.GameRepository
+import com.nflmustwatch.core.data.RatedGame
+import com.nflmustwatch.core.data.settings.InMemoryAppPreferences
+import com.nflmustwatch.core.model.ActionScore
+import com.nflmustwatch.core.model.ActionVerdict
+import com.nflmustwatch.core.model.Game
+import com.nflmustwatch.core.model.GameInsights
+import com.nflmustwatch.core.model.GameState
+import com.nflmustwatch.core.model.GameStatus
+import com.nflmustwatch.core.model.SeasonPhase
+import com.nflmustwatch.core.model.SeasonWeek
+import com.nflmustwatch.core.model.Team
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
+import kotlin.time.Clock
+import kotlin.time.Instant
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class MustWatchViewModelTest {
+
+    private val testDispatcher = StandardTestDispatcher()
+    private val fixedClock = object : Clock {
+        override fun now(): Instant = Instant.parse("2025-09-23T12:00:00Z")
+    }
+    private val currentWeek = SeasonWeek(2025, SeasonPhase.REGULAR, 3)
+
+    @BeforeTest
+    fun setUp() {
+        Dispatchers.setMain(testDispatcher)
+    }
+
+    @AfterTest
+    fun tearDown() {
+        Dispatchers.resetMain()
+    }
+
+    private fun game(id: String, kickoff: String, state: GameState = GameState.FINAL) = Game(
+        id = id,
+        week = currentWeek,
+        kickoff = Instant.parse(kickoff),
+        home = Team("h$id", "SEA", "Seattle Seahawks", "Seahawks"),
+        away = Team("a$id", "SF", "San Francisco 49ers", "49ers"),
+        status = GameStatus(state = state, period = if (state == GameState.FINAL) 4 else 0),
+    )
+
+    private class FakeRepository(
+        private val current: SeasonWeek,
+        private val onSchedule: suspend (SeasonWeek, Boolean) -> Result<List<Game>>,
+        private val onRateWeek: suspend (List<Game>, Boolean, suspend (RatedGame) -> Unit) -> Unit =
+            { _, _, _ -> },
+    ) : GameRepository {
+        override suspend fun currentWeek(): SeasonWeek = current
+        override suspend fun schedule(week: SeasonWeek, refresh: Boolean): Result<List<Game>> =
+            onSchedule(week, refresh)
+        override suspend fun rating(game: Game, refresh: Boolean): Result<RatedGame> =
+            Result.failure(UnsupportedOperationException())
+        override suspend fun rateWeek(
+            games: List<Game>,
+            refresh: Boolean,
+            onRated: suspend (RatedGame) -> Unit,
+        ) = onRateWeek(games, refresh, onRated)
+        override suspend fun ratedGamesOn(date: LocalDate, timeZone: TimeZone): Result<List<Game>> =
+            Result.success(emptyList())
+    }
+
+    @Test
+    fun `exposes error when every candidate week fails and recovers on refresh`() =
+        runTest(testDispatcher) {
+            var offline = true
+            val recentFinal = game("recent", "2025-09-21T20:00:00Z", GameState.FINAL)
+            val tooOld = game("old", "2025-09-01T20:00:00Z", GameState.FINAL)
+            val upcoming = game("upcoming", "2025-09-22T23:00:00Z", GameState.SCHEDULED)
+
+            val repo = FakeRepository(
+                current = currentWeek,
+                onSchedule = { week, _ ->
+                    if (offline) {
+                        Result.failure(RuntimeException("offline"))
+                    } else if (week == currentWeek) {
+                        Result.success(listOf(recentFinal, tooOld, upcoming))
+                    } else {
+                        Result.success(emptyList())
+                    }
+                },
+                onRateWeek = { games, _, onRated ->
+                    games.forEach { g ->
+                        onRated(
+                            RatedGame(
+                                gameId = g.id,
+                                actionScore = ActionScore(
+                                    value = 90.0,
+                                    verdict = ActionVerdict.WATCH_THREE_STARS,
+                                    positivePoints = 90.0,
+                                    negativePoints = 0.0,
+                                    suspenseMultiplier = 1.0,
+                                    isBlowout = false,
+                                    cappedByBlowout = false,
+                                ),
+                                insights = GameInsights(g.id, totalPoints = 48, finalMargin = 3),
+                            ),
+                        )
+                    }
+                },
+            )
+
+            val vm = MustWatchViewModel(repo, InMemoryAppPreferences(), fixedClock)
+            advanceUntilIdle()
+            assertTrue(vm.state.value.failed)
+            assertFalse(vm.state.value.loading)
+
+            offline = false
+            vm.refresh()
+            advanceUntilIdle()
+            assertFalse(vm.state.value.failed)
+            assertFalse(vm.state.value.loading)
+            // Only the recent finished game passes the 8-day lookback + isRateable filter.
+            assertEquals(listOf("recent"), vm.state.value.games.map { it.id })
+            assertEquals(
+                ActionVerdict.WATCH_THREE_STARS,
+                assertNotNull(vm.state.value.games.single().actionScore).verdict,
+            )
+        }
+}

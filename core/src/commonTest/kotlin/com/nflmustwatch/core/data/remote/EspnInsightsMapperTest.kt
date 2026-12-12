@@ -1,7 +1,14 @@
 package com.nflmustwatch.core.data.remote
 
 import com.nflmustwatch.core.data.remote.dto.SummaryDto
+import com.nflmustwatch.core.model.Game
+import com.nflmustwatch.core.model.GameResult
+import com.nflmustwatch.core.model.GameState
+import com.nflmustwatch.core.model.GameStatus
 import com.nflmustwatch.core.model.PerformanceCategory
+import com.nflmustwatch.core.model.SeasonPhase
+import com.nflmustwatch.core.model.SeasonWeek
+import com.nflmustwatch.core.model.Team
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -9,6 +16,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Instant
 
 class EspnInsightsMapperTest {
 
@@ -353,5 +361,207 @@ class EspnInsightsMapperTest {
         // Blocked and missed field goal returns must not be counted as 50+ yard made field goals.
         assertEquals(0, parsed.longFieldGoals)
         assertFalse(parsed.decidedLate)
+    }
+
+    @Test
+    fun `uses non-null game context for fallbacks and bothTeamsWinning`() {
+        val emptyHeaderPayload = """{"scoringPlays":[]}"""
+        val summary = espnJson.decodeFromString(SummaryDto.serializer(), emptyHeaderPayload)
+
+        val winningGame = Game(
+            id = "ctx-1",
+            week = SeasonWeek(2025, SeasonPhase.POSTSEASON, 3),
+            kickoff = Instant.parse("2026-01-25T20:00:00Z"),
+            home = Team("1", "KC", "Chiefs", "Chiefs", record = "14-3"),
+            away = Team("2", "BUF", "Bills", "Bills", record = "13-4"),
+            status = GameStatus(state = GameState.FINAL, period = 5, wentToOvertime = true),
+            isPrimetime = true,
+            isConferenceGame = true,
+            result = GameResult(homeScore = 30, awayScore = 27, winnerTeamId = "1"),
+        )
+
+        val parsed = assertNotNull(
+            EspnInsightsMapper.toInsights(gameId = "ctx-1", summary = summary, game = winningGame),
+        )
+        assertEquals(57, parsed.totalPoints)
+        assertEquals(3, parsed.finalMargin)
+        assertTrue(parsed.wentToOvertime)
+        assertTrue(parsed.decidedLate)
+        assertTrue(parsed.isPostseason)
+        assertTrue(parsed.isPrimetime)
+        assertTrue(parsed.isConferenceGame)
+        assertTrue(parsed.bothTeamsWinning)
+
+        val nonWinningGame = winningGame.copy(
+            away = winningGame.away.copy(record = "8-9"),
+        )
+        val parsedNonWinning = assertNotNull(
+            EspnInsightsMapper.toInsights("ctx-1", summary, nonWinningGame),
+        )
+        assertFalse(parsedNonWinning.bothTeamsWinning)
+    }
+
+    @Test
+    fun `box score parser applies passing filters defensive standouts and multi-punter sums`() {
+        val payload = """
+        {
+          "header": {
+            "id": "box",
+            "competitions": [{
+              "status": { "period": 4, "type": { "state": "post", "completed": true } },
+              "competitors": [
+                { "id": "1", "homeAway": "home", "score": "27" },
+                { "id": "2", "homeAway": "away", "score": "20" }
+              ]
+            }]
+          },
+          "boxscore": {
+            "players": [
+              {
+                "team": { "abbreviation": "KC" },
+                "statistics": [
+                  {
+                    "name": "passing",
+                    "labels": ["C/ATT", "YDS", "TD", "INT", "RTG"],
+                    "athletes": [
+                      { "athlete": { "id": "1", "displayName": "Trick Passer" }, "stats": ["2/2", "45", "1", "0", "158.3"] },
+                      { "athlete": { "id": "2", "displayName": "Reckless QB" }, "stats": ["28/45", "365", "3", "3", "84.0"] },
+                      { "athlete": { "id": "3", "displayName": "Efficient QB" }, "stats": ["16/20", "210", "2", "0", "126.5"] }
+                    ]
+                  },
+                  {
+                    "name": "defensive",
+                    "labels": ["TOT", "SACKS", "TD", "PD"],
+                    "athletes": [
+                      { "athlete": { "id": "4", "displayName": "Edge Rusher" }, "stats": ["6", "2.5", "0", "1"] },
+                      { "athlete": { "id": "5", "displayName": "Quiet LB" }, "stats": ["7", "1.0", "0", "0"] }
+                    ]
+                  },
+                  {
+                    "name": "interceptions",
+                    "labels": ["INT", "TD"],
+                    "athletes": [
+                      { "athlete": { "id": "6", "displayName": "Ballhawk CB" }, "stats": ["2", "0"] },
+                      { "athlete": { "id": "7", "displayName": "Single Pick" }, "stats": ["1", "0"] }
+                    ]
+                  },
+                  {
+                    "name": "punting",
+                    "labels": ["NO", "YDS"],
+                    "athletes": [
+                      { "athlete": { "id": "8", "displayName": "Punter One" }, "stats": ["3", "140"] },
+                      { "athlete": { "id": "9", "displayName": "Backup Punter" }, "stats": ["2", "85"] }
+                    ]
+                  }
+                ]
+              },
+              {
+                "team": { "abbreviation": "BUF" },
+                "statistics": [
+                  {
+                    "name": "punting",
+                    "labels": ["NO", "YDS"],
+                    "athletes": [
+                      { "athlete": { "id": "10", "displayName": "Away Punter" }, "stats": ["4", "190"] }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+        """.trimIndent()
+
+        val parsed = assertNotNull(
+            EspnInsightsMapper.toInsights(
+                gameId = "box",
+                summary = espnJson.decodeFromString(SummaryDto.serializer(), payload),
+                game = null,
+            ),
+        )
+
+        // Trick Passer (<15 attempts) must not skew bestPasserRating or standout list.
+        assertEquals(126.5, parsed.bestPasserRating)
+        val names = parsed.standoutPerformances.map { it.playerName }.toSet()
+        assertTrue("Efficient QB" in names)
+        assertTrue("Edge Rusher" in names)
+        assertTrue("Ballhawk CB" in names)
+        assertFalse("Trick Passer" in names, "< 15 attempts must not qualify via rating")
+        assertFalse("Reckless QB" in names, ">= 3 INT must disqualify passing standout")
+        assertFalse("Quiet LB" in names)
+        assertFalse("Single Pick" in names)
+
+        // Multi-punter sum on KC: 3 + 2 = 5, BUF = 4.
+        assertEquals(listOf(5, 4), parsed.teamPunts)
+    }
+
+    @Test
+    fun `competitiveQ4Fraction falls back to secondsLeft and tail 25 percent`() {
+        val secondsLeftPayload = """
+        {
+          "header": {
+            "id": "sec",
+            "competitions": [{
+              "status": { "period": 4, "type": { "state": "post", "completed": true } },
+              "competitors": [
+                { "id": "1", "homeAway": "home", "score": "21" },
+                { "id": "2", "homeAway": "away", "score": "17" }
+              ]
+            }]
+          },
+          "winprobability": [
+            { "homeWinPercentage": 0.50, "secondsLeft": 3000 },
+            { "homeWinPercentage": 0.60, "secondsLeft": 2000 },
+            { "homeWinPercentage": 0.70, "secondsLeft": 900 },
+            { "homeWinPercentage": 0.85, "secondsLeft": 400 },
+            { "homeWinPercentage": 0.95, "secondsLeft": 10 }
+          ]
+        }
+        """.trimIndent()
+        val parsedSec = assertNotNull(
+            EspnInsightsMapper.toInsights(
+                "sec",
+                espnJson.decodeFromString(SummaryDto.serializer(), secondsLeftPayload),
+                null,
+            ),
+        )
+        // secondsLeft in 0..900 -> 0.70, 0.85, 0.95 -> 2/3 competitive.
+        val q4Sec = assertNotNull(parsedSec.competitiveQ4Fraction)
+        assertTrue(abs(q4Sec - (2.0 / 3.0)) < 0.001, "expected 2/3, got $q4Sec")
+
+        val tailPayload = """
+        {
+          "header": {
+            "id": "tail",
+            "competitions": [{
+              "status": { "period": 4, "type": { "state": "post", "completed": true } },
+              "competitors": [
+                { "id": "1", "homeAway": "home", "score": "21" },
+                { "id": "2", "homeAway": "away", "score": "17" }
+              ]
+            }]
+          },
+          "winprobability": [
+            { "homeWinPercentage": 0.50 },
+            { "homeWinPercentage": 0.50 },
+            { "homeWinPercentage": 0.50 },
+            { "homeWinPercentage": 0.50 },
+            { "homeWinPercentage": 0.50 },
+            { "homeWinPercentage": 0.50 },
+            { "homeWinPercentage": 0.80 },
+            { "homeWinPercentage": 0.95 }
+          ]
+        }
+        """.trimIndent()
+        val parsedTail = assertNotNull(
+            EspnInsightsMapper.toInsights(
+                "tail",
+                espnJson.decodeFromString(SummaryDto.serializer(), tailPayload),
+                null,
+            ),
+        )
+        // 8 samples -> tail 25% = last 2 samples (0.80, 0.95) -> 1/2 competitive.
+        val q4Tail = assertNotNull(parsedTail.competitiveQ4Fraction)
+        assertTrue(abs(q4Tail - 0.5) < 0.001, "expected 0.5, got $q4Tail")
     }
 }
