@@ -1,6 +1,6 @@
 package com.nflmustwatch.core.data.remote
 
-import io.ktor.client.engine.HttpClientEngine
+import io.ktor.client.engine.HttpClientEngineFactory
 
-/** Platform HTTP engine (OkHttp on JVM/Android). */
-internal expect fun platformHttpEngine(): HttpClientEngine
+/** Platform HTTP engine factory (OkHttp on JVM/Android) so Ktor owns and closes the engine. */
+internal expect fun platformHttpEngine(): HttpClientEngineFactory<*>

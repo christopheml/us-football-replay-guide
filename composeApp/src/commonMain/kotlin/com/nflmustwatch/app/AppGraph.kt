@@ -14,8 +14,13 @@ class AppGraph(
     val repository: GameRepository,
     val preferences: AppPreferences,
     val logoLoader: TeamLogoLoader = TeamLogoLoader(CoreFactory.createBytesFetcher()),
-) {
+) : AutoCloseable {
     val digest: MustWatchDigest = MustWatchDigest(repository, preferences)
+
+    override fun close() {
+        repository.close()
+        logoLoader.close()
+    }
 }
 
 object AppServices {

@@ -73,13 +73,20 @@ class FileGameDataCache(private val file: File) : GameDataCache {
         gameId: String,
         actionScore: ActionScore,
         insights: GameInsights,
+        fetchedAt: Instant?,
+        schemaVersion: Int,
     ) {
         mutex.withLock {
             val current = load()
             save(
                 current.copy(
                     ratings = current.ratings + (
-                        gameId to CachedRating(actionScore, insights)
+                        gameId to CachedRating(
+                            actionScore = actionScore,
+                            insights = insights,
+                            schemaVersion = schemaVersion,
+                            fetchedAt = fetchedAt,
+                        )
                         ),
                 ),
             )

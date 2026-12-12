@@ -21,6 +21,9 @@ object SeasonCalendar {
 
     const val REGULAR_SEASON_WEEKS = 18
 
+    /** Kickoff times and NFL week boundaries are defined in US Eastern time. */
+    val NflTimeZone: TimeZone = TimeZone.of("America/New_York")
+
     /** Postseason rounds as ESPN numbers them (4 is the Pro Bowl, which we skip). */
     private val POSTSEASON_ROUNDS = listOf(1, 2, 3, 5)
 
@@ -70,6 +73,18 @@ object SeasonCalendar {
         val postseasonIndex = (weekIndex - REGULAR_SEASON_WEEKS - 1)
             .coerceIn(0, POSTSEASON_ROUNDS.lastIndex)
         return SeasonWeek(year, SeasonPhase.POSTSEASON, POSTSEASON_ROUNDS[postseasonIndex])
+    }
+
+    /** Previous playable week in the same season, skipping Pro Bowl week 4. */
+    fun previousWeek(week: SeasonWeek): SeasonWeek? = when {
+        week.phase == SeasonPhase.POSTSEASON && week.number == 5 -> week.copy(number = 3)
+
+        week.number > 1 -> week.copy(number = week.number - 1)
+
+        week.phase == SeasonPhase.POSTSEASON ->
+            SeasonWeek(week.year, SeasonPhase.REGULAR, REGULAR_SEASON_WEEKS)
+
+        else -> null
     }
 
     private val DayOfWeek.isoDayNumber: Int get() = ordinal + 1

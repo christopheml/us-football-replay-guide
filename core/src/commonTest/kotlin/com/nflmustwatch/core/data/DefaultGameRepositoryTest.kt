@@ -1,8 +1,10 @@
 package com.nflmustwatch.core.data
 
+import com.nflmustwatch.core.data.cache.CachedRating
 import com.nflmustwatch.core.data.cache.InMemoryGameDataCache
 import com.nflmustwatch.core.data.remote.EspnApi
 import com.nflmustwatch.core.data.remote.EspnFixtures
+import com.nflmustwatch.core.data.remote.createEspnHttpClient
 import com.nflmustwatch.core.model.SeasonPhase
 import com.nflmustwatch.core.model.SeasonWeek
 import io.ktor.client.HttpClient
@@ -27,13 +29,23 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Instant
 
 class DefaultGameRepositoryTest {
 
     private val week = SeasonWeek(2025, SeasonPhase.REGULAR, 3)
     private val newYork = TimeZone.of("America/New_York")
 
-    private class Backend {
+    private class MutableClock(var current: Instant) : Clock {
+        override fun now(): Instant = current
+    }
+
+    private class Backend(
+        var scoreboardBody: String = EspnFixtures.scoreboard,
+        var summaryBody: String = EspnFixtures.summary,
+    ) {
         var scoreboardCalls = 0
         var summaryCalls = 0
         var offline = false
@@ -45,12 +57,12 @@ class DefaultGameRepositoryTest {
 
                 path.endsWith("/summary") -> {
                     summaryCalls++
-                    respond(EspnFixtures.summary, HttpStatusCode.OK, jsonHeaders)
+                    respond(summaryBody, HttpStatusCode.OK, jsonHeaders)
                 }
 
                 else -> {
                     scoreboardCalls++
-                    respond(EspnFixtures.scoreboard, HttpStatusCode.OK, jsonHeaders)
+                    respond(scoreboardBody, HttpStatusCode.OK, jsonHeaders)
                 }
             }
         }
@@ -59,7 +71,11 @@ class DefaultGameRepositoryTest {
             headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString())
     }
 
-    private fun repository(backend: Backend): DefaultGameRepository {
+    private fun repository(
+        backend: Backend,
+        cache: InMemoryGameDataCache = InMemoryGameDataCache(),
+        clock: Clock = Clock.System,
+    ): DefaultGameRepository {
         val client = HttpClient(backend.engine()) {
             expectSuccess = true
             install(ContentNegotiation) {
@@ -72,7 +88,7 @@ class DefaultGameRepositoryTest {
                 )
             }
         }
-        return DefaultGameRepository(api = EspnApi(client), cache = InMemoryGameDataCache())
+        return DefaultGameRepository(api = EspnApi(client), cache = cache, clock = clock)
     }
 
     @Test
@@ -222,5 +238,121 @@ class DefaultGameRepositoryTest {
 
         assertEquals(8, received.size)
         assertEquals(1, maxConcurrentCallbacks, "onRated must never overlap concurrently")
+    }
+
+    @Test
+    fun `expires live schedules after TTL and handles backward clock skew`() = runTest {
+        val clock = MutableClock(Instant.parse("2025-09-21T20:00:00Z"))
+        val backend = Backend()
+        val repo = repository(backend, clock = clock)
+
+        repo.schedule(week).getOrThrow()
+        assertEquals(1, backend.scoreboardCalls)
+
+        // Within 2-minute live TTL (fixture has one scheduled game): cache hit.
+        clock.current += 1.minutes
+        repo.schedule(week).getOrThrow()
+        assertEquals(1, backend.scoreboardCalls)
+
+        // Past 2-minute live TTL: refetches.
+        clock.current += 2.minutes
+        repo.schedule(week).getOrThrow()
+        assertEquals(2, backend.scoreboardCalls)
+
+        // Backward clock skew: never treated as fresh.
+        clock.current -= 10.minutes
+        repo.schedule(week).getOrThrow()
+        assertEquals(3, backend.scoreboardCalls)
+    }
+
+    @Test
+    fun `never caches empty schedules as fresh`() = runTest {
+        val clock = MutableClock(Instant.parse("2025-09-21T20:00:00Z"))
+        val emptyScoreboard =
+            """{"season":{"year":2025,"type":2},"week":{"number":3},"events":[]}"""
+        val backend = Backend(scoreboardBody = emptyScoreboard)
+        val repo = repository(backend, clock = clock)
+
+        assertTrue(repo.schedule(week).getOrThrow().isEmpty())
+        assertTrue(repo.schedule(week).getOrThrow().isEmpty())
+        assertEquals(2, backend.scoreboardCalls, "empty schedules must not stay cached as fresh")
+    }
+
+    @Test
+    fun `invalidates cached ratings when schemaVersion changes`() = runTest {
+        val clock = MutableClock(Instant.parse("2025-09-21T22:00:00Z"))
+        val cache = InMemoryGameDataCache()
+        val backend = Backend()
+        val repo = repository(backend, cache = cache, clock = clock)
+        val game = repo.schedule(week).getOrThrow().first { it.isRateable }
+
+        val first = repo.rating(game).getOrThrow()
+        assertEquals(1, backend.summaryCalls)
+
+        // Overwrite with an outdated schema version.
+        cache.putRating(
+            gameId = game.id,
+            actionScore = first.actionScore,
+            insights = first.insights,
+            fetchedAt = clock.current,
+            schemaVersion = CachedRating.CURRENT_SCHEMA_VERSION - 1,
+        )
+
+        repo.rating(game).getOrThrow()
+        assertEquals(2, backend.summaryCalls, "outdated schemaVersion must trigger a recompute")
+    }
+
+    @Test
+    fun `refreshes partial ratings after PARTIAL_RATING_TTL`() = runTest {
+        val clock = MutableClock(Instant.parse("2025-09-21T22:00:00Z"))
+        val cache = InMemoryGameDataCache()
+        val backend = Backend()
+        val repo = repository(backend, cache = cache, clock = clock)
+        val game = repo.schedule(week).getOrThrow().first { it.isRateable }
+
+        val first = repo.rating(game).getOrThrow()
+        // Simulate a partial rating cached right after the final whistle.
+        cache.putRating(
+            gameId = game.id,
+            actionScore = first.actionScore.copy(missingSignals = listOf("winProbability")),
+            insights = first.insights,
+            fetchedAt = clock.current,
+        )
+
+        // Within 15-minute partial TTL: still reused.
+        clock.current += 10.minutes
+        repo.rating(game).getOrThrow()
+        assertEquals(1, backend.summaryCalls)
+
+        // Past 15-minute partial TTL: re-fetched.
+        clock.current += 10.minutes
+        repo.rating(game).getOrThrow()
+        assertEquals(2, backend.summaryCalls, "partial ratings must expire after TTL")
+    }
+
+    @Test
+    fun `espn http client retries transient 503 responses`() = runTest {
+        var attempts = 0
+        val engine = MockEngine {
+            attempts++
+            if (attempts == 1) {
+                respondError(HttpStatusCode.ServiceUnavailable)
+            } else {
+                respond(
+                    EspnFixtures.scoreboard,
+                    HttpStatusCode.OK,
+                    headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+                )
+            }
+        }
+        val repo = DefaultGameRepository(
+            api = EspnApi(createEspnHttpClient(engine)),
+            cache = InMemoryGameDataCache(),
+        )
+        repo.use {
+            val games = it.schedule(week).getOrThrow()
+            assertEquals(2, games.size)
+            assertEquals(2, attempts)
+        }
     }
 }

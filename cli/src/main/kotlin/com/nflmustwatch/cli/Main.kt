@@ -38,31 +38,33 @@ fun main(args: Array<String>) {
     }
 
     runBlocking {
-        val repository = CoreFactory.createGameRepository()
-        val current = repository.currentWeek()
-        val week = weekNumber?.let { SeasonWeek(current.year, SeasonPhase.REGULAR, it) } ?: current
-        val games = repository.schedule(week).getOrElse {
-            System.err.println("Impossible de charger le calendrier : ${it.message}")
-            exitProcess(1)
-        }
-        val rated = mutableMapOf<String, RatedGame>()
-        repository.rateWeek(games) { rated[it.gameId] = it }
-
-        println("${Labels.week(week)} · saison ${week.year}")
-        println()
-
-        games.sortedWith(actionOrder(rated, spoilers))
-            .forEach { game ->
-                val entry = rated[game.id]
-                println(
-                    actionLine(
-                        game = game,
-                        action = entry?.actionScore,
-                        insights = entry?.insights,
-                        spoilers = spoilers,
-                    ),
-                )
+        CoreFactory.createGameRepository().use { repository ->
+            val current = repository.currentWeek()
+            val week = weekNumber?.let { SeasonWeek(current.year, SeasonPhase.REGULAR, it) }
+                ?: current
+            val games = repository.schedule(week).getOrElse {
+                System.err.println("Impossible de charger le calendrier : ${it.message}")
+                exitProcess(1)
             }
+            val rated = mutableMapOf<String, RatedGame>()
+            repository.rateWeek(games) { rated[it.gameId] = it }
+
+            println("${Labels.week(week)} · saison ${week.year}")
+            println()
+
+            games.sortedWith(actionOrder(rated, spoilers))
+                .forEach { game ->
+                    val entry = rated[game.id]
+                    println(
+                        actionLine(
+                            game = game,
+                            action = entry?.actionScore,
+                            insights = entry?.insights,
+                            spoilers = spoilers,
+                        ),
+                    )
+                }
+        }
     }
 }
 

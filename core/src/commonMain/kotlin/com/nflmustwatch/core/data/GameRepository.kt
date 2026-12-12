@@ -8,7 +8,7 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 
 /** Everything the UI and the background worker need from the data layer. */
-interface GameRepository {
+interface GameRepository : AutoCloseable {
 
     /** The week ESPN is currently showing, falling back to a local estimate when offline. */
     suspend fun currentWeek(): SeasonWeek
@@ -31,6 +31,8 @@ interface GameRepository {
 
     /** Games that kicked off on [date] (local time), rated. Backs the morning digest. */
     suspend fun ratedGamesOn(date: LocalDate, timeZone: TimeZone): Result<List<Game>>
+
+    override fun close() = Unit
 }
 
 data class RatedGame(val gameId: String, val actionScore: ActionScore, val insights: GameInsights)

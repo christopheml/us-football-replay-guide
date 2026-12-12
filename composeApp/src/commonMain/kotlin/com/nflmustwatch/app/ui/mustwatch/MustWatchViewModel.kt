@@ -5,8 +5,8 @@ import androidx.lifecycle.viewModelScope
 import com.nflmustwatch.core.data.GameRepository
 import com.nflmustwatch.core.data.settings.AppPreferences
 import com.nflmustwatch.core.data.settings.UserSettings
+import com.nflmustwatch.core.domain.SeasonCalendar
 import com.nflmustwatch.core.model.Game
-import com.nflmustwatch.core.model.SeasonPhase
 import com.nflmustwatch.core.model.SeasonWeek
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -95,11 +95,7 @@ class MustWatchViewModel(
         }
     }
 
-    private fun SeasonWeek.previous(): SeasonWeek? = when {
-        number > 1 -> copy(number = number - 1)
-        phase == SeasonPhase.POSTSEASON -> SeasonWeek(year, SeasonPhase.REGULAR, 18)
-        else -> null
-    }
+    private fun SeasonWeek.previous(): SeasonWeek? = SeasonCalendar.previousWeek(this)
 
     private companion object {
         val LOOKBACK = 8.days

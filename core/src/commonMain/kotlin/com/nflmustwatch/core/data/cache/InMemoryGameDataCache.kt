@@ -35,8 +35,17 @@ class InMemoryGameDataCache : GameDataCache {
         gameId: String,
         actionScore: ActionScore,
         insights: GameInsights,
+        fetchedAt: Instant?,
+        schemaVersion: Int,
     ) {
-        mutex.withLock { ratings[gameId] = CachedRating(actionScore, insights) }
+        mutex.withLock {
+            ratings[gameId] = CachedRating(
+                actionScore = actionScore,
+                insights = insights,
+                schemaVersion = schemaVersion,
+                fetchedAt = fetchedAt,
+            )
+        }
     }
 
     override suspend fun allRatings(): Map<String, CachedRating> = mutex.withLock {

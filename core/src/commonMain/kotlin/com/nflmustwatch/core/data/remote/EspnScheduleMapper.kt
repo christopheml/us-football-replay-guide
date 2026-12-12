@@ -5,6 +5,7 @@ import com.nflmustwatch.core.data.remote.dto.CompetitorDto
 import com.nflmustwatch.core.data.remote.dto.EventDto
 import com.nflmustwatch.core.data.remote.dto.ScoreboardDto
 import com.nflmustwatch.core.data.remote.dto.TeamDto
+import com.nflmustwatch.core.domain.SeasonCalendar
 import com.nflmustwatch.core.model.Game
 import com.nflmustwatch.core.model.GameResult
 import com.nflmustwatch.core.model.GameState
@@ -12,12 +13,8 @@ import com.nflmustwatch.core.model.GameStatus
 import com.nflmustwatch.core.model.SeasonPhase
 import com.nflmustwatch.core.model.SeasonWeek
 import com.nflmustwatch.core.model.Team
-import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Instant
-
-/** Kickoff times are compared in US Eastern time, which is how the NFL schedule is built. */
-internal val NflTimeZone: TimeZone = TimeZone.of("America/New_York")
 
 internal object EspnScheduleMapper {
 
@@ -136,7 +133,8 @@ internal object EspnScheduleMapper {
     }
 
     /** Night games start at or after 7pm Eastern (Thursday, Sunday and Monday night windows). */
-    fun isPrimetime(kickoff: Instant): Boolean = kickoff.toLocalDateTime(NflTimeZone).hour >= 19
+    fun isPrimetime(kickoff: Instant): Boolean =
+        kickoff.toLocalDateTime(SeasonCalendar.NflTimeZone).hour >= 19
 
     /**
      * ESPN sometimes omits the seconds (`2025-09-21T17:00Z`), which strict ISO-8601 parsing

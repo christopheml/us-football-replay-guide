@@ -1,10 +1,12 @@
 package com.nflmustwatch.core.domain
 
 import com.nflmustwatch.core.model.SeasonPhase
+import com.nflmustwatch.core.model.SeasonWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.time.Instant
 
 class SeasonCalendarTest {
@@ -85,6 +87,23 @@ class SeasonCalendarTest {
         assertEquals(22, weeks.size)
         assertEquals(18, weeks.count { it.phase == SeasonPhase.REGULAR })
         assertEquals(4, weeks.count { it.phase == SeasonPhase.POSTSEASON })
+    }
+
+    @Test
+    fun `previousWeek skips Pro Bowl week 4 and bridges postseason to week 18`() {
+        assertEquals(
+            SeasonWeek(2025, SeasonPhase.POSTSEASON, 3),
+            SeasonCalendar.previousWeek(SeasonWeek(2025, SeasonPhase.POSTSEASON, 5)),
+        )
+        assertEquals(
+            SeasonWeek(2025, SeasonPhase.REGULAR, 18),
+            SeasonCalendar.previousWeek(SeasonWeek(2025, SeasonPhase.POSTSEASON, 1)),
+        )
+        assertEquals(
+            SeasonWeek(2025, SeasonPhase.REGULAR, 2),
+            SeasonCalendar.previousWeek(SeasonWeek(2025, SeasonPhase.REGULAR, 3)),
+        )
+        assertNull(SeasonCalendar.previousWeek(SeasonWeek(2025, SeasonPhase.REGULAR, 1)))
     }
 
     private fun instant(iso: String) = Instant.parse(iso)

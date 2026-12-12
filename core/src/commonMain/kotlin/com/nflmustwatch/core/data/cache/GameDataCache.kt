@@ -24,7 +24,13 @@ interface GameDataCache {
 
     suspend fun rating(gameId: String): CachedRating?
 
-    suspend fun putRating(gameId: String, actionScore: ActionScore, insights: GameInsights)
+    suspend fun putRating(
+        gameId: String,
+        actionScore: ActionScore,
+        insights: GameInsights,
+        fetchedAt: Instant? = null,
+        schemaVersion: Int = CachedRating.CURRENT_SCHEMA_VERSION,
+    )
 
     suspend fun allRatings(): Map<String, CachedRating>
 
@@ -35,4 +41,13 @@ interface GameDataCache {
 data class CachedSchedule(val games: List<Game>, val fetchedAt: Instant)
 
 @Serializable
-data class CachedRating(val actionScore: ActionScore, val insights: GameInsights)
+data class CachedRating(
+    val actionScore: ActionScore,
+    val insights: GameInsights,
+    val schemaVersion: Int = CURRENT_SCHEMA_VERSION,
+    val fetchedAt: Instant? = null,
+) {
+    companion object {
+        const val CURRENT_SCHEMA_VERSION = 1
+    }
+}

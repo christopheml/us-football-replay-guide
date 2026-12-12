@@ -34,7 +34,7 @@ class TeamLogoLoader(
     private val workDispatcher: CoroutineDispatcher = Dispatchers.Default,
     private val maxMemoryEntries: Int = DEFAULT_MAX_MEMORY_ENTRIES,
     private val maxSizePx: Int = DEFAULT_MAX_SIZE_PX,
-) {
+) : AutoCloseable {
 
     private val scope = CoroutineScope(SupervisorJob() + workDispatcher)
     private val loadGate = Semaphore(MAX_CONCURRENT_LOADS)
@@ -82,8 +82,9 @@ class TeamLogoLoader(
         return deferred.await()
     }
 
-    fun close() {
+    override fun close() {
         scope.cancel()
+        fetcher.close()
     }
 
     private suspend fun loadFromDiskOrNetwork(url: String): ImageBitmap? {

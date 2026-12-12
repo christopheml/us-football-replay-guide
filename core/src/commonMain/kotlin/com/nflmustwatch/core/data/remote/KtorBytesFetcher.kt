@@ -2,7 +2,9 @@ package com.nflmustwatch.core.data.remote
 
 import com.nflmustwatch.core.data.RemoteBytesFetcher
 import io.ktor.client.HttpClient
+import io.ktor.client.HttpClientConfig
 import io.ktor.client.engine.HttpClientEngine
+import io.ktor.client.engine.HttpClientEngineFactory
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.defaultRequest
 import io.ktor.client.request.prepareGet
@@ -136,6 +138,8 @@ internal class KtorBytesFetcher(
         return result
     }
 
+    override fun close() = client.close()
+
     companion object {
         const val DEFAULT_MAX_BYTES = 2 * 1024 * 1024
         const val DEFAULT_MAX_REDIRECTS = 3
@@ -145,7 +149,13 @@ internal class KtorBytesFetcher(
     }
 }
 
-internal fun createAssetHttpClient(engine: HttpClientEngine): HttpClient = HttpClient(engine) {
+internal fun createAssetHttpClient(engineFactory: HttpClientEngineFactory<*>): HttpClient =
+    HttpClient(engineFactory) { configureAssetClient() }
+
+internal fun createAssetHttpClient(engine: HttpClientEngine): HttpClient =
+    HttpClient(engine) { configureAssetClient() }
+
+private fun HttpClientConfig<*>.configureAssetClient() {
     expectSuccess = false
     followRedirects = false
     install(HttpTimeout) {
