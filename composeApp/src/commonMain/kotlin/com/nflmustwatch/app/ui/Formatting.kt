@@ -53,7 +53,18 @@ object Formatting {
 
         GameState.IN_PROGRESS -> buildString {
             append(Strings.live)
-            game.status.displayClock?.let { append(" · Q${game.status.period} $it") }
+            val inOvertime = game.status.wentToOvertime || game.status.period > 4
+            // Showing an overtime period/clock while hidden leaks that the game was tied after Q4.
+            if (!inOvertime || revealed) {
+                game.status.displayClock?.let { clock ->
+                    val periodLabel = when {
+                        game.status.period <= 4 -> "Q${game.status.period}"
+                        game.status.period == 5 -> "OT"
+                        else -> "OT${game.status.period - 4}"
+                    }
+                    append(" · $periodLabel $clock")
+                }
+            }
         }
 
         // "(OT)" says the game was tied after four quarters, so it waits for the reveal.

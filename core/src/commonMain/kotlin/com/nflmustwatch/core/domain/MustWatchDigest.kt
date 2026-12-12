@@ -2,6 +2,7 @@ package com.nflmustwatch.core.domain
 
 import com.nflmustwatch.core.data.GameRepository
 import com.nflmustwatch.core.data.settings.AppPreferences
+import com.nflmustwatch.core.model.ActionVerdict
 import com.nflmustwatch.core.model.Game
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -12,8 +13,8 @@ import kotlin.time.Duration.Companion.days
 /**
  * Builds the "what was worth watching yesterday" list that the morning notification shows.
  *
- * The digest is deliberately spoiler-free: it names the matchups and their verdicts, never the
- * scores.
+ * The digest is structurally spoiler-free: [Entry] only carries the matchup and the spoiler-free
+ * [ActionVerdict] — never scores, records, overtime indicators, or numeric breakdown values.
  */
 class MustWatchDigest(
     private val repository: GameRepository,
@@ -33,7 +34,7 @@ class MustWatchDigest(
     ): Digest {
         val settings = preferences.current()
         val games = repository.ratedGamesOn(date, timeZone).getOrElse { emptyList() }
-        val filtered = games
+        val picks = games
             .filter { game ->
                 game.actionScore?.verdict?.let {
                     settings.actionDigestMinimum.matches(it)
@@ -50,15 +51,9 @@ class MustWatchDigest(
                     }
                     .thenByDescending { it.kickoff },
             )
-        val picks = filtered
-            // Drop everything that could spoil a game: the score, and the season records, which
-            // give the winner away just as surely.
-            .map {
-                it.copy(
-                    result = null,
-                    home = it.home.copy(record = null),
-                    away = it.away.copy(record = null),
-                )
+            .mapNotNull { game ->
+                val verdict = game.actionScore?.verdict ?: return@mapNotNull null
+                Entry(gameId = game.id, matchup = game.matchup, verdict = verdict)
             }
         return Digest(
             date = date,
@@ -68,14 +63,17 @@ class MustWatchDigest(
         )
     }
 
+    /** Spoiler-free projection of a rated game for notifications and summaries. */
+    data class Entry(val gameId: String, val matchup: String, val verdict: ActionVerdict)
+
     data class Digest(
         val date: LocalDate,
         val generatedOn: LocalDate,
-        /** Games matching the user's minimum verdict, best first. Never carries revealed scores. */
-        val games: List<Game>,
+        /** Games matching the user's minimum verdict, best first. Structurally spoiler-free. */
+        val games: List<Entry>,
         val allGamesPlayed: Int,
     ) {
         val isEmpty: Boolean get() = games.isEmpty()
-        val best: Game? get() = games.firstOrNull()
+        val best: Entry? get() = games.firstOrNull()
     }
 }

@@ -41,9 +41,8 @@ object DigestNotifier {
         val manager = NotificationManagerCompat.from(context)
         if (!manager.areNotificationsEnabled()) return
 
-        val lines = digest.games.map { game ->
-            val rating = game.actionScore?.let { Labels.verdict(it.verdict) }
-            if (rating != null) "${game.matchup} · $rating" else game.matchup
+        val lines = digest.games.map { entry ->
+            "${entry.matchup} · ${Labels.verdict(entry.verdict)}"
         }
 
         val intent = Intent(context, MainActivity::class.java).apply {

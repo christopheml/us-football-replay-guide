@@ -103,8 +103,9 @@ class MustWatchDigestTest {
             ),
         ).forDate(LocalDate(2025, 9, 21), timeZone)
 
-        assertEquals(listOf("2", "3"), watchOnly.games.map { it.id })
+        assertEquals(listOf("2", "3"), watchOnly.games.map { it.gameId })
         assertEquals("KC @ BUF", watchOnly.best?.matchup)
+        assertEquals(ActionVerdict.WATCH_THREE_STARS, watchOnly.best?.verdict)
         assertEquals(5, watchOnly.allGamesPlayed)
 
         val withHighlights = MustWatchDigest(
@@ -114,11 +115,11 @@ class MustWatchDigestTest {
             ),
         ).forDate(LocalDate(2025, 9, 21), timeZone)
 
-        assertEquals(listOf("2", "3", "1"), withHighlights.games.map { it.id })
+        assertEquals(listOf("2", "3", "1"), withHighlights.games.map { it.gameId })
     }
 
     @Test
-    fun `a notification can never leak a score`() = runTest {
+    fun `entries only expose spoiler-free matchup and verdict`() = runTest {
         val digest = MustWatchDigest(
             repository = FakeRepository(games),
             preferences = InMemoryAppPreferences(
@@ -126,13 +127,14 @@ class MustWatchDigestTest {
             ),
         ).forDate(LocalDate(2025, 9, 21), timeZone)
 
-        assertTrue(digest.games.isNotEmpty())
-        digest.games.forEach { game ->
-            assertNull(game.result, "${game.matchup} still carries its score")
-            // A 3-0 next to a 1-2 says who won just as loudly as the score does.
-            assertNull(game.home.record, "${game.matchup} still carries a record")
-            assertNull(game.away.record, "${game.matchup} still carries a record")
-        }
+        assertEquals(
+            listOf(
+                MustWatchDigest.Entry("2", "KC @ BUF", ActionVerdict.WATCH_THREE_STARS),
+                MustWatchDigest.Entry("3", "GB @ DET", ActionVerdict.WATCH_ONE_STAR),
+                MustWatchDigest.Entry("1", "SF @ SEA", ActionVerdict.HIGHLIGHTS_ONLY),
+            ),
+            digest.games,
+        )
     }
 
     @Test
