@@ -137,7 +137,7 @@ private fun StarsArc(count: Int, tint: Color) {
         }
 
         else -> Box(
-            modifier = Modifier.width(82.dp).height(42.dp),
+            modifier = Modifier.width(76.dp).height(42.dp),
             contentAlignment = Alignment.TopCenter,
         ) {
             Icon(

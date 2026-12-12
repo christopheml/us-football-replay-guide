@@ -56,11 +56,8 @@ fun GameCard(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    // A record shown next to a finished game gives the winner away, so it is
-                    // held back exactly like the score.
-                    val showRecord = revealed || !game.status.isFinal
-                    TeamRow(game.away, game.result?.awayScore, revealed, showRecord)
-                    TeamRow(game.home, game.result?.homeScore, revealed, showRecord)
+                    TeamRow(game.away, game.result?.awayScore, revealed)
+                    TeamRow(game.home, game.result?.homeScore, revealed)
                 }
                 RatingSlot(
                     game = game,
@@ -104,29 +101,23 @@ fun GameCard(
 }
 
 @Composable
-private fun TeamRow(team: Team, score: Int?, revealed: Boolean, showRecord: Boolean) {
+private fun TeamRow(team: Team, score: Int?, revealed: Boolean) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         TeamCrest(team)
-        Column(modifier = Modifier.weight(1f).padding(start = 12.dp)) {
-            Text(
-                text = team.displayName,
-                style = MaterialTheme.typography.titleSmall,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            team.record?.takeIf { showRecord }?.let {
-                Text(
-                    text = it,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
+        Text(
+            text = team.displayName,
+            style = MaterialTheme.typography.titleSmall,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f).padding(start = 12.dp),
+        )
         if (revealed && score != null) {
             Text(
                 text = score.toString(),
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.End,
+                modifier = Modifier.padding(start = 12.dp).widthIn(min = 32.dp),
             )
         }
     }
@@ -137,7 +128,7 @@ private fun RatingSlot(game: Game, ratingInProgress: Boolean) {
     val actionScore = game.actionScore
 
     Box(
-        modifier = Modifier.padding(start = 12.dp).widthIn(min = 84.dp),
+        modifier = Modifier.padding(start = 12.dp).widthIn(min = 76.dp),
         contentAlignment = Alignment.Center,
     ) {
         when {
