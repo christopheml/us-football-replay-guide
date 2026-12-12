@@ -80,7 +80,48 @@ mise run wifi-debug [IP:PORT]
 ANDROID_SERIAL=<serial> mise run wifi-debug
 ```
 
+## Signature de l'APK release
+
+Sans configuration de signature, `./gradlew :androidApp:assembleRelease` produit un APK non signé (`androidApp-release-unsigned.apk`). Pour signer un APK release (localement ou via GitHub Actions) :
+
+1. **Générer un keystore** (à conserver en lieu sûr et à ne jamais commiter ; `*.jks` et `*.keystore` sont ignorés par Git) :
+
+```bash
+keytool -genkeypair -v \
+  -keystore release.keystore \
+  -alias nfl-must-watch \
+  -keyalg RSA \
+  -keysize 2048 \
+  -validity 10000
+```
+
+2. **Encoder le keystore en base64** pour GitHub Actions :
+
+```bash
+# Linux
+base64 -w 0 release.keystore
+
+# macOS
+base64 -i release.keystore | tr -d '\n'
+```
+
+3. **Configurer les 4 secrets GitHub Actions** dans *Settings → Secrets and variables → Actions* :
+   - `ANDROID_KEYSTORE_BASE64` : contenu base64 du fichier keystore
+   - `ANDROID_KEYSTORE_PASSWORD` : mot de passe du keystore
+   - `ANDROID_KEY_ALIAS` : alias de la clé (ex. `nfl-must-watch`)
+   - `ANDROID_KEY_PASSWORD` : mot de passe de la clé (identique à `ANDROID_KEYSTORE_PASSWORD` pour un keystore PKCS12 généré par un `keytool` récent)
+
+4. **Signer localement** en définissant les 4 variables d'environnement (ou propriétés Gradle `-P...`) :
+
+```bash
+ANDROID_KEYSTORE_PATH=/chemin/vers/release.keystore \
+ANDROID_KEYSTORE_PASSWORD=... \
+ANDROID_KEY_ALIAS=nfl-must-watch \
+ANDROID_KEY_PASSWORD=... \
+./gradlew :androidApp:assembleRelease
+```
+
 ## Intégration continue
 
 - `ci.yml` exécute les tests `:core` et `:composeApp`, compile `:cli`, assemble `:androidApp:assembleDebug` et vérifie le formatage (`spotlessCheck`) à chaque push et chaque PR.
-- `build-apk.yml` publie l'APK release en artefact à chaque merge sur `main`.
+- `build-apk.yml` compile les APK debug et release sur `main` (et via `workflow_dispatch`), signe l'APK release lorsque les secrets sont configurés (sinon produit un artefact non signé), et publie une GitHub Release avec l'APK signé sur les tags `v*`.
