@@ -9,16 +9,20 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
-import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import kotlin.concurrent.Volatile
 
 /**
- * Multiplatform team logo loader with a bounded in-memory [ImageBitmap] cache, persistent disk
- * byte cache and in-flight request deduplication.
+ * Team logo loader with a bounded in-memory [ImageBitmap] cache, persistent disk byte cache,
+ * bounded parallel fetches/decodes, and in-flight request deduplication.
  *
  * [peek] reads the in-memory snapshot without blocking or suspending so composables scrolling back
  * into view render cached crests on the very first frame without flashing the fallback badge.
@@ -33,50 +37,64 @@ class TeamLogoLoader(
 ) {
 
     private val scope = CoroutineScope(SupervisorJob() + workDispatcher)
+    private val loadGate = Semaphore(MAX_CONCURRENT_LOADS)
     private val memoryMutex = Mutex()
     private val memoryOrder = LinkedHashMap<String, ImageBitmap>()
-    private val memorySnapshot = MutableStateFlow<Map<String, ImageBitmap>>(emptyMap())
+
+    @Volatile
+    private var memorySnapshot: Map<String, ImageBitmap> = emptyMap()
 
     private val inFlightMutex = Mutex()
     private val inFlight = mutableMapOf<String, Deferred<ImageBitmap?>>()
 
     /** Synchronous, thread-safe lookup in the decoded memory cache. */
-    fun peek(url: String): ImageBitmap? = memorySnapshot.value[url]
+    fun peek(url: String): ImageBitmap? {
+        val key = url.trim()
+        if (key.isEmpty()) return null
+        return memorySnapshot[key]
+    }
 
     /**
      * Resolves [url] from memory, disk cache, or the network. Failures are not cached so logos
      * recover automatically once connectivity returns.
      */
     suspend fun load(url: String): ImageBitmap? {
-        if (url.isBlank()) return null
-        peek(url)?.let { return it }
+        val key = url.trim()
+        if (key.isEmpty()) return null
+        memorySnapshot[key]?.let { return it }
 
         val deferred = inFlightMutex.withLock {
-            peek(url)?.let { return it }
-            inFlight[url] ?: scope.async(start = CoroutineStart.LAZY) {
+            memorySnapshot[key]?.let { return it }
+            inFlight[key] ?: scope.async(start = CoroutineStart.LAZY) {
                 try {
-                    val bitmap = loadFromDiskOrNetwork(url)
+                    val bitmap = loadGate.withPermit { loadFromDiskOrNetwork(key) }
                     if (bitmap != null) {
-                        putInMemory(url, bitmap)
+                        putInMemory(key, bitmap)
                     }
                     bitmap
                 } finally {
-                    inFlightMutex.withLock { inFlight.remove(url) }
+                    withContext(NonCancellable) {
+                        inFlightMutex.withLock { inFlight.remove(key) }
+                    }
                 }
-            }.also { inFlight[url] = it }
+            }.also { inFlight[key] = it }
         }
         return deferred.await()
+    }
+
+    fun close() {
+        scope.cancel()
     }
 
     private suspend fun loadFromDiskOrNetwork(url: String): ImageBitmap? {
         val cachedBytes = diskCache.read(url)
         if (cachedBytes != null) {
-            val decoded = withContext(workDispatcher) { decode(cachedBytes, maxSizePx) }
+            val decoded = decode(cachedBytes, maxSizePx)
             if (decoded != null) return decoded
         }
 
         val remoteBytes = fetcher.fetch(url) ?: return null
-        val decoded = withContext(workDispatcher) { decode(remoteBytes, maxSizePx) } ?: return null
+        val decoded = decode(remoteBytes, maxSizePx) ?: return null
         diskCache.write(url, remoteBytes)
         return decoded
     }
@@ -89,7 +107,7 @@ class TeamLogoLoader(
                 val eldest = memoryOrder.keys.firstOrNull() ?: break
                 memoryOrder.remove(eldest)
             }
-            memorySnapshot.value = LinkedHashMap(memoryOrder)
+            memorySnapshot = LinkedHashMap(memoryOrder)
         }
     }
 
@@ -97,8 +115,10 @@ class TeamLogoLoader(
         /** Holds all 32 NFL franchises plus light/dark variants with room to spare. */
         const val DEFAULT_MAX_MEMORY_ENTRIES = 64
 
-        /** Crisp even at 4x density for the 58.dp detail crest while keeping bitmap RAM low. */
+        /** Crisp even at 4x density for the 60.dp detail crest while keeping bitmap RAM low. */
         const val DEFAULT_MAX_SIZE_PX = 256
+
+        private const val MAX_CONCURRENT_LOADS = 6
     }
 }
 

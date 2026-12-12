@@ -52,16 +52,20 @@ fun TeamCrest(team: Team, modifier: Modifier = Modifier, size: Dp = 50.dp) {
     val fallbackUrl = if (preferredDark) team.logoUrl?.takeIf { it.isNotBlank() } else null
 
     val loader = LocalTeamLogoLoader.current
+    val primaryCached = remember(loader, primaryUrl) {
+        primaryUrl?.let { loader?.peek(it) }
+    }
     var loaded by remember(loader, primaryUrl, fallbackUrl) {
-        val initial = primaryUrl?.let { loader?.peek(it) }
-            ?: fallbackUrl?.let { loader?.peek(it) }
-        mutableStateOf(initial)
+        mutableStateOf(primaryCached ?: fallbackUrl?.let { loader?.peek(it) })
     }
 
     LaunchedEffect(loader, primaryUrl, fallbackUrl) {
-        if (loader == null || loaded != null) return@LaunchedEffect
-        loaded = primaryUrl?.let { loader.load(it) }
+        if (loader == null || primaryCached != null) return@LaunchedEffect
+        val fetched = primaryUrl?.let { loader.load(it) }
             ?: fallbackUrl?.let { loader.load(it) }
+        if (fetched != null) {
+            loaded = fetched
+        }
     }
 
     Crossfade(

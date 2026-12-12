@@ -16,8 +16,8 @@ internal actual fun decodeImageBitmap(bytes: ByteArray, maxSizePx: Int): ImageBi
 
         var sampleSize = 1
         if (maxSizePx > 0) {
-            while ((bounds.outWidth / (sampleSize * 2)) >= maxSizePx &&
-                (bounds.outHeight / (sampleSize * 2)) >= maxSizePx
+            while ((bounds.outWidth / sampleSize) > maxSizePx ||
+                (bounds.outHeight / sampleSize) > maxSizePx
             ) {
                 sampleSize *= 2
             }
@@ -25,7 +25,12 @@ internal actual fun decodeImageBitmap(bytes: ByteArray, maxSizePx: Int): ImageBi
 
         val decodeOptions = BitmapFactory.Options().apply { inSampleSize = sampleSize }
         val raw = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, decodeOptions) ?: return null
-        val trimmed = trimTransparentBounds(raw)
+        val trimmed = try {
+            trimTransparentBounds(raw)
+        } catch (t: Throwable) {
+            raw.recycle()
+            throw t
+        }
         if (trimmed !== raw) raw.recycle()
         trimmed.asImageBitmap()
     } catch (_: Throwable) {
@@ -42,28 +47,50 @@ private fun trimTransparentBounds(bitmap: Bitmap): Bitmap {
     val height = bitmap.height
     if (width <= 2 || height <= 2) return bitmap
 
-    val pixels = IntArray(width * height)
-    bitmap.getPixels(pixels, 0, width, 0, 0, width, height)
+    val row = IntArray(width)
 
-    var minX = width
-    var minY = height
-    var maxX = -1
-    var maxY = -1
-
+    var minY = -1
     for (y in 0 until height) {
-        val rowOffset = y * width
-        for (x in 0 until width) {
-            val alpha = (pixels[rowOffset + x] ushr 24) and 0xFF
-            if (alpha > ALPHA_THRESHOLD) {
-                if (x < minX) minX = x
-                if (x > maxX) maxX = x
-                if (y < minY) minY = y
-                if (y > maxY) maxY = y
-            }
+        bitmap.getPixels(row, 0, width, 0, y, width, 1)
+        if (row.any { ((it ushr 24) and 0xFF) > ALPHA_THRESHOLD }) {
+            minY = y
+            break
+        }
+    }
+    if (minY == -1) return bitmap
+
+    var maxY = minY
+    for (y in height - 1 downTo minY + 1) {
+        bitmap.getPixels(row, 0, width, 0, y, width, 1)
+        if (row.any { ((it ushr 24) and 0xFF) > ALPHA_THRESHOLD }) {
+            maxY = y
+            break
         }
     }
 
-    if (maxX < minX || maxY < minY) return bitmap
+    var minX = width
+    var maxX = -1
+    for (y in minY..maxY) {
+        bitmap.getPixels(row, 0, width, 0, y, width, 1)
+        var x = 0
+        while (x < minX) {
+            if (((row[x] ushr 24) and 0xFF) > ALPHA_THRESHOLD) {
+                minX = x
+                break
+            }
+            x++
+        }
+        x = width - 1
+        while (x > maxX) {
+            if (((row[x] ushr 24) and 0xFF) > ALPHA_THRESHOLD) {
+                maxX = x
+                break
+            }
+            x--
+        }
+    }
+
+    if (maxX < minX) return bitmap
 
     val left = max(0, minX - EDGE_MARGIN_PX)
     val top = max(0, minY - EDGE_MARGIN_PX)
