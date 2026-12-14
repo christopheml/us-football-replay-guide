@@ -22,12 +22,13 @@ package com.usfootballreplayguide.app.notifications
 
 import android.content.Context
 import androidx.work.CoroutineWorker
+import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
 import com.usfootballreplayguide.app.AppServices
 import com.usfootballreplayguide.core.suspendRunCatching
 
 /**
- * Runs once a day, early: rates yesterday's games and, if any of them are worth it, posts the
+ * Started by the digest alarm: rates yesterday's games and, if any of them are worth it, posts the
  * digest. Ratings land in the shared cache, so opening the app afterwards is instant.
  */
 class DigestWorker(context: Context, parameters: WorkerParameters) :
@@ -56,6 +57,12 @@ class DigestWorker(context: Context, parameters: WorkerParameters) :
             },
         )
     }
+
+    /** Only used before Android 12, where expedited work runs as a short foreground service. */
+    override suspend fun getForegroundInfo(): ForegroundInfo = ForegroundInfo(
+        DigestNotifier.PREPARING_NOTIFICATION_ID,
+        DigestNotifier.preparingNotification(applicationContext),
+    )
 
     private companion object {
         const val MAX_ATTEMPTS = 3

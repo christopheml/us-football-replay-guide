@@ -2,4 +2,6 @@
 <resources>
     <string name="digest_channel_name">Matchs à ne pas manquer</string>
     <string name="digest_channel_description">Résumé matinal des matchs de la veille qui valent le détour, sans spoiler.</string>
+    <string name="digest_preparing_channel_name">Préparation du résumé</string>
+    <string name="digest_preparing_title">Préparation du résumé du matin…</string>
 </resources>

@@ -68,7 +68,6 @@ class ReplayGuideApplication : Application() {
                 DigestScheduler.sync(
                     context = this@ReplayGuideApplication,
                     settings = preferences.current(),
-                    replaceExisting = false,
                 )
             }
         }

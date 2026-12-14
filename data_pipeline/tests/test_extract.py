@@ -88,6 +88,51 @@ class ExtractTests(unittest.TestCase):
             estimate_week(datetime(2025, 8, 15, 12, 0, tzinfo=timezone.utc)),
         )
 
+    def test_relocated_franchise_rows_never_override_current_teams(self) -> None:
+        teams = [
+            {"team_abbr": "LV", "team_name": "Las Vegas Raiders", "team_nick": "Raiders"},
+            {"team_abbr": "OAK", "team_name": "Oakland Raiders", "team_nick": "Raiders"},
+            {"team_abbr": "LAC", "team_name": "Los Angeles Chargers", "team_nick": "Chargers"},
+            {"team_abbr": "SD", "team_name": "San Diego Chargers", "team_nick": "Chargers"},
+            {"team_abbr": "STL", "team_name": "St. Louis Rams", "team_nick": "Rams"},
+            {"team_abbr": "LA", "team_name": "Los Angeles Rams", "team_nick": "Rams"},
+            # Only the legacy abbreviation is listed: it still fills the gap.
+            {"team_abbr": "WSH", "team_name": "Washington Commanders", "team_nick": "Commanders"},
+        ]
+        schedules = [
+            {
+                "game_id": f"2025_01_{away}_{home}",
+                "season": 2025,
+                "game_type": "REG",
+                "week": 1,
+                "gameday": "2025-09-07",
+                "gametime": "13:00",
+                "away_team": away,
+                "home_team": home,
+            }
+            for away, home in (("LV", "LAC"), ("LA", "WAS"))
+        ]
+        _, week_files = build_season_feed(
+            season=2025,
+            schedule_rows=schedules,
+            team_rows=teams,
+            now_utc=datetime(2025, 9, 1, tzinfo=timezone.utc),
+        )
+        names = {
+            team["abbreviation"]: team["displayName"]
+            for entry in week_files["2025/REG-1.json"]["games"]
+            for team in (entry["game"]["home"], entry["game"]["away"])
+        }
+        self.assertEqual(
+            {
+                "LV": "Las Vegas Raiders",
+                "LAC": "Los Angeles Chargers",
+                "LA": "Los Angeles Rams",
+                "WAS": "Washington Commanders",
+            },
+            names,
+        )
+
     def test_passer_rating_matches_nfl_formula(self) -> None:
         # Perfect passer rating: 158.3
         self.assertEqual(158.3, passer_rating(20, 20, 300, 4, 0))

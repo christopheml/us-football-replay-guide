@@ -20,6 +20,7 @@
 
 package com.usfootballreplayguide.app.notifications
 
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -42,7 +43,9 @@ import com.usfootballreplayguide.core.text.Labels
 object DigestNotifier {
 
     private const val CHANNEL_ID = "must_watch_digest"
+    private const val PREPARING_CHANNEL_ID = "must_watch_digest_preparing"
     private const val NOTIFICATION_ID = 2001
+    const val PREPARING_NOTIFICATION_ID = 2003
     private const val MAX_INBOX_LINES = 5
 
     fun createChannel(context: Context) {
@@ -54,10 +57,26 @@ object DigestNotifier {
             description = context.getString(R.string.digest_channel_description)
             setShowBadge(true)
         }
-        context.getSystemService(
-            NotificationManager::class.java,
-        )?.createNotificationChannel(channel)
+        val preparingChannel = NotificationChannel(
+            PREPARING_CHANNEL_ID,
+            context.getString(R.string.digest_preparing_channel_name),
+            NotificationManager.IMPORTANCE_MIN,
+        ).apply {
+            setShowBadge(false)
+        }
+        context.getSystemService(NotificationManager::class.java)
+            ?.createNotificationChannels(listOf(channel, preparingChannel))
     }
+
+    /** Silent notification shown while the digest is built on Android 11 and older. */
+    fun preparingNotification(context: Context): Notification =
+        NotificationCompat.Builder(context, PREPARING_CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(context.getString(R.string.digest_preparing_title))
+            .setPriority(NotificationCompat.PRIORITY_MIN)
+            .setOngoing(true)
+            .setSilent(true)
+            .build()
 
     /** Posts the notification if enabled and non-empty; returns true when actually posted. */
     fun show(context: Context, digest: MustWatchDigest.Digest): Boolean {

@@ -20,71 +20,91 @@
 
 package com.usfootballreplayguide.app.notifications
 
+import android.app.AlarmManager
+import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
+import android.os.Build
 import androidx.work.Constraints
-import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
-import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.OutOfQuotaPolicy
 import androidx.work.WorkManager
 import com.usfootballreplayguide.core.data.settings.UserSettings
-import kotlinx.datetime.DateTimeUnit
-import kotlinx.datetime.LocalDateTime
-import kotlinx.datetime.LocalTime
+import com.usfootballreplayguide.core.domain.DigestTiming
 import kotlinx.datetime.TimeZone
-import kotlinx.datetime.plus
-import kotlinx.datetime.toInstant
-import kotlinx.datetime.toLocalDateTime
-import java.util.concurrent.TimeUnit
 import kotlin.time.Clock
 
+/**
+ * Fires the morning digest at the chosen hour.
+ *
+ * A periodic WorkManager job cannot do that: with a network constraint, Doze only lets it run in
+ * maintenance windows that end up hours apart, and every late run pushes the next ones back. An
+ * allow-while-idle alarm wakes the app on time instead; it then hands the network work over to an
+ * expedited job, which keeps network access while the device dozes.
+ */
 object DigestScheduler {
 
-    private const val WORK_NAME = "must-watch-digest"
+    internal const val ACTION_DIGEST_ALARM = "com.usfootballreplayguide.app.action.DIGEST_ALARM"
 
-    /**
-     * Keeps WorkManager aligned with [settings]. Pass [replaceExisting] = `false` during app
-     * startup so a WorkManager wakeup at the scheduled hour does not push today's pending run out
-     * by 24 hours.
-     */
-    fun sync(context: Context, settings: UserSettings, replaceExisting: Boolean = true) {
-        val workManager = WorkManager.getInstance(context)
+    /** Periodic job used by earlier versions, cancelled so the digest never fires twice. */
+    private const val LEGACY_PERIODIC_WORK = "must-watch-digest"
+    private const val RUN_WORK = "must-watch-digest-run"
+    private const val ALARM_REQUEST_CODE = 2002
+
+    /** Arms (or cancels) the next alarm to match [settings]. Idempotent: safe to call anytime. */
+    fun sync(context: Context, settings: UserSettings) {
+        val appContext = context.applicationContext
+        WorkManager.getInstance(appContext).cancelUniqueWork(LEGACY_PERIODIC_WORK)
+        val alarmManager = appContext.getSystemService(AlarmManager::class.java) ?: return
+        val operation = alarmOperation(appContext)
         if (!settings.digestEnabled) {
-            workManager.cancelUniqueWork(WORK_NAME)
+            alarmManager.cancel(operation)
             return
         }
+        val triggerAt = DigestTiming.nextTrigger(
+            hour = settings.digestHour,
+            now = Clock.System.now(),
+            timeZone = TimeZone.currentSystemDefault(),
+        ).toEpochMilliseconds()
+        if (canScheduleExactAlarms(alarmManager)) {
+            try {
+                alarmManager.setExactAndAllowWhileIdle(
+                    AlarmManager.RTC_WAKEUP,
+                    triggerAt,
+                    operation,
+                )
+                return
+            } catch (_: SecurityException) {
+                // Permission revoked in the meantime: fall back to an inexact alarm below.
+            }
+        }
+        alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, operation)
+    }
 
-        val request = PeriodicWorkRequestBuilder<DigestWorker>(1, TimeUnit.DAYS)
-            .setInitialDelay(minutesUntilNext(settings.digestHour), TimeUnit.MINUTES)
+    /** Builds and posts the digest now, as soon as the network is available. */
+    fun enqueueRun(context: Context) {
+        val request = OneTimeWorkRequestBuilder<DigestWorker>()
+            .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
             .setConstraints(
                 Constraints.Builder()
                     .setRequiredNetworkType(NetworkType.CONNECTED)
                     .build(),
             )
             .build()
-
-        val policy = if (replaceExisting) {
-            ExistingPeriodicWorkPolicy.UPDATE
-        } else {
-            ExistingPeriodicWorkPolicy.KEEP
-        }
-        workManager.enqueueUniquePeriodicWork(WORK_NAME, policy, request)
+        // A run still waiting from a previous day is superseded by today's.
+        WorkManager.getInstance(context.applicationContext)
+            .enqueueUniqueWork(RUN_WORK, ExistingWorkPolicy.REPLACE, request)
     }
 
-    /** Minutes from now until the next occurrence of [hour] o'clock, local time. */
-    internal fun minutesUntilNext(
-        hour: Int,
-        now: kotlin.time.Instant = Clock.System.now(),
-        timeZone: TimeZone = TimeZone.currentSystemDefault(),
-    ): Long {
-        val clampedHour = hour.coerceIn(0, 23)
-        val local = now.toLocalDateTime(timeZone)
-        val todayAtHour = LocalDateTime(local.date, LocalTime(clampedHour, 0)).toInstant(timeZone)
-        val target = if (todayAtHour > now) {
-            todayAtHour
-        } else {
-            LocalDateTime(local.date.plus(1, DateTimeUnit.DAY), LocalTime(clampedHour, 0))
-                .toInstant(timeZone)
-        }
-        return ((target - now).inWholeMinutes).coerceAtLeast(1)
-    }
+    private fun canScheduleExactAlarms(alarmManager: AlarmManager): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarmManager.canScheduleExactAlarms()
+
+    private fun alarmOperation(context: Context): PendingIntent = PendingIntent.getBroadcast(
+        context,
+        ALARM_REQUEST_CODE,
+        Intent(context, DigestAlarmReceiver::class.java).setAction(ACTION_DIGEST_ALARM),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
 }

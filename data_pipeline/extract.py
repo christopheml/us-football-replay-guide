@@ -950,11 +950,25 @@ def _resolve_current_week(
 
 
 def _index_teams(team_rows: Iterable[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    """Indexes team metadata by current abbreviation.
+
+    nflverse also lists relocated franchises (OAK, SD, STL...) as separate rows. Those must never
+    shadow the current franchise row, whatever the file order: they only fill a gap when the
+    current abbreviation is missing altogether.
+    """
     indexed: dict[str, dict[str, Any]] = {}
+    historical: dict[str, dict[str, Any]] = {}
     for row in team_rows:
-        abbr = normalize_team_abbr(row.get("team_abbr"))
-        if abbr:
-            indexed[abbr] = row
+        raw = (_clean_str(row.get("team_abbr")) or "").upper()
+        if not raw:
+            continue
+        current = TEAM_ABBR_ALIASES.get(raw, raw)
+        if raw == current:
+            indexed[current] = row
+        else:
+            historical.setdefault(current, row)
+    for abbr, row in historical.items():
+        indexed.setdefault(abbr, row)
     return indexed
 
 
