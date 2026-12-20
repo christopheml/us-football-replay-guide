@@ -19,9 +19,9 @@ const val DEFAULT_BASE_URL =
     "https://<votre-utilisateur>.github.io/<votre-depot>/data"
 ```
 
-## 3. Configurer la signature des APK dans GitHub Actions
+## 3. Signer les APK release (GitHub Actions ou en local)
 
-Le workflow `.github/workflows/build-apk.yml` compile les APK sur `main` et publie une GitHub Release signée à chaque tag `v*`. Sans secrets de signature, seul un APK non signé est produit en artefact.
+Sans configuration de signature, `./gradlew :androidApp:assembleRelease` produit un APK non signé (`androidApp-release-unsigned.apk`).
 
 1. **Générer un keystore privé** (à ne jamais commiter ; `*.jks` et `*.keystore` sont dans `.gitignore`) :
 
@@ -34,18 +34,22 @@ keytool -genkeypair -v \
   -validity 10000
 ```
 
-2. **Encoder le keystore en base64** :
+2. **Signer en local** (via variables d'environnement ou propriétés Gradle `-P...`) :
 
 ```bash
-# Linux
-base64 -w 0 release.keystore
-
-# macOS
-base64 -i release.keystore | tr -d '\n'
+ANDROID_KEYSTORE_PATH=/chemin/vers/release.keystore \
+ANDROID_KEYSTORE_PASSWORD=... \
+ANDROID_KEY_ALIAS=us-football-replay-guide \
+ANDROID_KEY_PASSWORD=... \
+./gradlew :androidApp:assembleRelease
 ```
 
-3. **Ajouter les 4 secrets** dans **Settings → Secrets and variables → Actions** :
-   - `ANDROID_KEYSTORE_BASE64` : contenu base64 du keystore
-   - `ANDROID_KEYSTORE_PASSWORD` : mot de passe du keystore
-   - `ANDROID_KEY_ALIAS` : alias de la clé (ex. `us-football-replay-guide`)
-   - `ANDROID_KEY_PASSWORD` : mot de passe de la clé (identique à `ANDROID_KEYSTORE_PASSWORD` pour un keystore PKCS12 standard)
+L'APK signé est généré dans `androidApp/build/outputs/apk/release/androidApp-release.apk`.
+
+3. **Signer via GitHub Actions** (`.github/workflows/build-apk.yml` compile les APK sur `main` et publie une GitHub Release signée à chaque tag `v*`) :
+   - Encoder le keystore en base64 (`base64 -w 0 release.keystore` sous Linux, `base64 -i release.keystore | tr -d '\n'` sous macOS).
+   - Ajouter les 4 secrets dans **Settings → Secrets and variables → Actions** :
+     - `ANDROID_KEYSTORE_BASE64` : contenu base64 du keystore
+     - `ANDROID_KEYSTORE_PASSWORD` : mot de passe du keystore
+     - `ANDROID_KEY_ALIAS` : alias de la clé (ex. `us-football-replay-guide`)
+     - `ANDROID_KEY_PASSWORD` : mot de passe de la clé (identique à `ANDROID_KEYSTORE_PASSWORD` pour un keystore PKCS12 standard)
