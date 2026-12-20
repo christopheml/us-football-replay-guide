@@ -52,7 +52,7 @@ interface GameRepository : AutoCloseable {
         onRated: suspend (RatedGame) -> Unit,
     )
 
-    /** Games that kicked off on [date] (local time), rated. Backs the morning digest. */
+    /** Games that kicked off on [date] (local time), rated and sorted best-first. Backs the morning digest. */
     suspend fun ratedGamesOn(date: LocalDate, timeZone: TimeZone): Result<List<Game>>
 
     override fun close() = Unit

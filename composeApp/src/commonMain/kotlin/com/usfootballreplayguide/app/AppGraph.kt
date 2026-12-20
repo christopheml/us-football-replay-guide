@@ -21,7 +21,6 @@
 package com.usfootballreplayguide.app
 
 import com.usfootballreplayguide.app.data.TeamLogoLoader
-import com.usfootballreplayguide.core.CoreFactory
 import com.usfootballreplayguide.core.data.GameRepository
 import com.usfootballreplayguide.core.data.settings.AppPreferences
 import com.usfootballreplayguide.core.domain.MustWatchDigest
@@ -33,7 +32,7 @@ import com.usfootballreplayguide.core.domain.MustWatchDigest
 class AppGraph(
     val repository: GameRepository,
     val preferences: AppPreferences,
-    val logoLoader: TeamLogoLoader = TeamLogoLoader(CoreFactory.createBytesFetcher()),
+    val logoLoader: TeamLogoLoader,
 ) : AutoCloseable {
     val digest: MustWatchDigest = MustWatchDigest(repository, preferences)
 

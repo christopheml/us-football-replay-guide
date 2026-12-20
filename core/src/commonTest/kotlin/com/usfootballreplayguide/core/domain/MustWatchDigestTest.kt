@@ -34,6 +34,7 @@ import com.usfootballreplayguide.core.model.GameStatus
 import com.usfootballreplayguide.core.model.SeasonPhase
 import com.usfootballreplayguide.core.model.SeasonWeek
 import com.usfootballreplayguide.core.model.Team
+import com.usfootballreplayguide.core.model.actionGameComparator
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -65,7 +66,8 @@ class MustWatchDigestTest {
         ) = Unit
         override suspend fun ratedGamesOn(date: LocalDate, timeZone: TimeZone): Result<List<Game>> {
             requestedDate = date
-            return failure?.let { Result.failure(it) } ?: Result.success(games)
+            return failure?.let { Result.failure(it) }
+                ?: Result.success(games.sortedWith(actionGameComparator()))
         }
     }
 

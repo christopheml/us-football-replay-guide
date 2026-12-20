@@ -23,7 +23,6 @@ package com.usfootballreplayguide.core.domain
 import com.usfootballreplayguide.core.data.GameRepository
 import com.usfootballreplayguide.core.data.settings.AppPreferences
 import com.usfootballreplayguide.core.model.ActionVerdict
-import com.usfootballreplayguide.core.model.actionGameComparator
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -63,7 +62,6 @@ class MustWatchDigest(
                         settings.actionDigestMinimum.matches(it)
                     } == true
                 }
-                .sortedWith(actionGameComparator())
                 .mapNotNull { game ->
                     val verdict = game.actionScore?.verdict ?: return@mapNotNull null
                     Entry(gameId = game.id, matchup = game.matchup, verdict = verdict)

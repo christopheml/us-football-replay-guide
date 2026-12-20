@@ -28,7 +28,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlin.time.Instant
 
-/** Default in-memory cache, used by tests and the CLI. */
+/** Default in-memory cache, used by tests. */
 class InMemoryGameDataCache : GameDataCache {
 
     private val mutex = Mutex()
