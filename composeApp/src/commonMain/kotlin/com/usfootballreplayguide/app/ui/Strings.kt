@@ -48,7 +48,8 @@ object Strings {
     const val ratingPending = "Calcul en cours…"
     const val notRatedYet = "Pas encore noté"
     const val upcoming = "À venir"
-    const val live = "En direct"
+    const val inProgress = "En cours"
+    const val awaitingRating = "En attente"
     const val finished = "Terminé"
     const val postponed = "Reporté"
 

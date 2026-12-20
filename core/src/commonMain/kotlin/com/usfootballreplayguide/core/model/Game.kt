@@ -21,6 +21,8 @@
 package com.usfootballreplayguide.core.model
 
 import kotlinx.serialization.Serializable
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
 
 @Serializable
@@ -45,4 +47,25 @@ data class Game(
     val matchup: String get() = "${away.abbreviation} @ ${home.abbreviation}"
 
     val isRateable: Boolean get() = status.isFinal
+
+    /**
+     * Display state of the game at [now].
+     *
+     * Because the static nflverse feed is not polled live, a game whose kickoff has passed is
+     * shown as [GameState.IN_PROGRESS] for [IN_PROGRESS_WINDOW], then as [GameState.FINAL] while
+     * waiting for feed results. [status] and [isRateable] remain strictly driven by feed data.
+     */
+    fun effectiveState(now: Instant = Clock.System.now()): GameState = when (status.state) {
+        GameState.FINAL, GameState.POSTPONED -> status.state
+
+        GameState.SCHEDULED, GameState.IN_PROGRESS -> when {
+            now < kickoff -> GameState.SCHEDULED
+            now < kickoff + IN_PROGRESS_WINDOW -> GameState.IN_PROGRESS
+            else -> GameState.FINAL
+        }
+    }
+
+    companion object {
+        val IN_PROGRESS_WINDOW = 4.hours
+    }
 }

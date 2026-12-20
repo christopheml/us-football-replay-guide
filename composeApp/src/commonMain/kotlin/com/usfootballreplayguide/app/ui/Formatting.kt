@@ -28,6 +28,7 @@ import kotlinx.datetime.number
 import kotlinx.datetime.toLocalDateTime
 import kotlin.math.abs
 import kotlin.math.roundToLong
+import kotlin.time.Clock
 import kotlin.time.Instant
 
 /**
@@ -66,11 +67,12 @@ object Formatting {
         game: Game,
         revealed: Boolean = false,
         timeZone: TimeZone = TimeZone.currentSystemDefault(),
-    ): String = when (game.status.state) {
+        now: Instant = Clock.System.now(),
+    ): String = when (game.effectiveState(now)) {
         GameState.SCHEDULED -> time(game.kickoff, timeZone)
 
         GameState.IN_PROGRESS -> buildString {
-            append(Strings.live)
+            append(Strings.inProgress)
             val inOvertime = game.status.wentToOvertime || game.status.period > 4
             // Showing an overtime period/clock while hidden leaks that the game was tied after Q4.
             if (!inOvertime || revealed) {

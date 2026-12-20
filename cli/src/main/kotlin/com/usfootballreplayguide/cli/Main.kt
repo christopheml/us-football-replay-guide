@@ -188,9 +188,9 @@ private fun actionDetails(action: ActionScore, insights: GameInsights?): List<St
     return listOf(summary, positives, negatives).filter { it.isNotEmpty() }
 }
 
-private fun status(game: Game): String = when (game.status.state) {
+private fun status(game: Game): String = when (game.effectiveState()) {
     GameState.SCHEDULED -> "À venir"
-    GameState.IN_PROGRESS -> "En direct"
+    GameState.IN_PROGRESS -> "En cours"
     GameState.FINAL -> "Pas encore noté"
     GameState.POSTPONED -> "Reporté"
 }

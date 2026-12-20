@@ -48,10 +48,14 @@ class FormattingTest {
 
     @Test
     fun `hides live overtime indicator until revealed and formats OT labels cleanly`() {
+        val duringGame = Instant.parse("2025-09-21T19:00:00Z")
         val liveQ3 = stubGame(
             GameStatus(state = GameState.IN_PROGRESS, period = 3, displayClock = "05:12"),
         )
-        assertEquals("En direct · Q3 05:12", Formatting.statusLabel(liveQ3, revealed = false, utc))
+        assertEquals(
+            "En cours · Q3 05:12",
+            Formatting.statusLabel(liveQ3, revealed = false, utc, now = duringGame),
+        )
 
         val liveOt1 = stubGame(
             GameStatus(
@@ -61,11 +65,14 @@ class FormattingTest {
                 wentToOvertime = true,
             ),
         )
-        val hiddenOt = Formatting.statusLabel(liveOt1, revealed = false, utc)
-        assertEquals("En direct", hiddenOt)
+        val hiddenOt = Formatting.statusLabel(liveOt1, revealed = false, utc, now = duringGame)
+        assertEquals("En cours", hiddenOt)
         assertFalse("Q5" in hiddenOt)
         assertFalse("OT" in hiddenOt)
-        assertEquals("En direct · OT 07:42", Formatting.statusLabel(liveOt1, revealed = true, utc))
+        assertEquals(
+            "En cours · OT 07:42",
+            Formatting.statusLabel(liveOt1, revealed = true, utc, now = duringGame),
+        )
 
         val liveOt2 = stubGame(
             GameStatus(
@@ -75,26 +82,59 @@ class FormattingTest {
                 wentToOvertime = true,
             ),
         )
-        assertEquals("En direct", Formatting.statusLabel(liveOt2, revealed = false, utc))
-        assertEquals("En direct · OT2 03:15", Formatting.statusLabel(liveOt2, revealed = true, utc))
+        assertEquals(
+            "En cours",
+            Formatting.statusLabel(liveOt2, revealed = false, utc, now = duringGame),
+        )
+        assertEquals(
+            "En cours · OT2 03:15",
+            Formatting.statusLabel(liveOt2, revealed = true, utc, now = duringGame),
+        )
     }
 
     @Test
     fun `formats scheduled final and postponed status labels without leaking OT`() {
+        val beforeKickoff = Instant.parse("2025-09-21T16:00:00Z")
+        val afterKickoff = Instant.parse("2025-09-21T18:00:00Z")
+        val afterFourHours = Instant.parse("2025-09-21T21:05:00Z")
+
         val scheduled = stubGame(GameStatus(state = GameState.SCHEDULED))
-        assertEquals("17:05", Formatting.statusLabel(scheduled, revealed = false, utc))
+        assertEquals(
+            "17:05",
+            Formatting.statusLabel(scheduled, revealed = false, utc, now = beforeKickoff),
+        )
+        assertEquals(
+            "En cours",
+            Formatting.statusLabel(scheduled, revealed = false, utc, now = afterKickoff),
+        )
+        assertEquals(
+            "Terminé",
+            Formatting.statusLabel(scheduled, revealed = false, utc, now = afterFourHours),
+        )
 
         val finalOt = stubGame(
             GameStatus(state = GameState.FINAL, period = 5, wentToOvertime = true),
         )
-        assertEquals("Terminé", Formatting.statusLabel(finalOt, revealed = false, utc))
-        assertEquals("Terminé (OT)", Formatting.statusLabel(finalOt, revealed = true, utc))
+        assertEquals(
+            "Terminé",
+            Formatting.statusLabel(finalOt, revealed = false, utc, now = afterFourHours),
+        )
+        assertEquals(
+            "Terminé (OT)",
+            Formatting.statusLabel(finalOt, revealed = true, utc, now = afterFourHours),
+        )
 
         val finalReg = stubGame(GameStatus(state = GameState.FINAL, period = 4))
-        assertEquals("Terminé", Formatting.statusLabel(finalReg, revealed = true, utc))
+        assertEquals(
+            "Terminé",
+            Formatting.statusLabel(finalReg, revealed = true, utc, now = afterFourHours),
+        )
 
         val postponed = stubGame(GameStatus(state = GameState.POSTPONED))
-        assertEquals("Reporté", Formatting.statusLabel(postponed, revealed = true, utc))
+        assertEquals(
+            "Reporté",
+            Formatting.statusLabel(postponed, revealed = true, utc, now = afterFourHours),
+        )
     }
 
     @Test
