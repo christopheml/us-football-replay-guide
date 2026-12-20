@@ -57,7 +57,6 @@ MIN_PASSING_ATTEMPTS = 15
 MIN_WIN_PROBABILITY_SAMPLES = 5
 COMPETITIVE_WIN_PROB_MIN = 0.10
 COMPETITIVE_WIN_PROB_MAX = 0.90
-LONG_TOUCHDOWN_YARDS = 40
 LONG_FIELD_GOAL_YARDS = 50
 LONG_FOURTH_DOWN_MIN_YARDS = 2
 BIG_PLAY_YARDS = 30
@@ -132,7 +131,7 @@ def build_season_feed(
     ]
     season_games.sort(key=_schedule_sort_key)
 
-    pre_records, display_records = _compute_team_records(season_games)
+    display_records = _compute_team_records(season_games)
 
     entries_by_week: dict[tuple[int, str, int], list[dict[str, Any]]] = defaultdict(list)
     week_start_dates: dict[tuple[int, str, int], date] = {}
@@ -195,11 +194,6 @@ def build_season_feed(
         home_team = _build_team(home_abbr, home_meta, display_records.get((game_id, home_abbr)))
         away_team = _build_team(away_abbr, away_meta, display_records.get((game_id, away_abbr)))
 
-        home_conf = _clean_str(home_meta.get("team_conf"))
-        away_conf = _clean_str(away_meta.get("team_conf"))
-        is_conference_game = bool(home_conf and away_conf and home_conf == away_conf)
-        is_primetime = kickoff_et.hour >= 19
-
         game_obj: dict[str, Any] = {
             "id": game_id,
             "week": week,
@@ -207,8 +201,6 @@ def build_season_feed(
             "home": home_team,
             "away": away_team,
             "status": status,
-            "isPrimetime": is_primetime,
-            "isConferenceGame": is_conference_game,
         }
         venue = _clean_str(row.get("stadium"))
         if venue:
@@ -227,14 +219,6 @@ def build_season_feed(
                 game_player_rows.extend(
                     player_stats_by_week_team.get((nflverse_week, away_abbr), [])
                 )
-            home_pre = pre_records.get((game_id, home_abbr))
-            away_pre = pre_records.get((game_id, away_abbr))
-            both_winning = bool(
-                home_pre is not None
-                and away_pre is not None
-                and home_pre[0] > home_pre[1]
-                and away_pre[0] > away_pre[1]
-            )
             insights = extract_game_insights(
                 game_id=game_id,
                 home_abbr=home_abbr,
@@ -243,9 +227,6 @@ def build_season_feed(
                 away_score=away_score,
                 went_to_overtime=went_to_overtime,
                 is_postseason=week["phase"] == "POSTSEASON",
-                is_primetime=is_primetime,
-                is_conference_game=is_conference_game,
-                both_teams_winning=both_winning,
                 pbp_rows=game_pbp,
                 player_stat_rows=game_player_rows,
             )
@@ -296,9 +277,6 @@ def extract_game_insights(
     away_score: int,
     went_to_overtime: bool,
     is_postseason: bool,
-    is_primetime: bool,
-    is_conference_game: bool,
-    both_teams_winning: bool,
     pbp_rows: list[dict[str, Any]],
     player_stat_rows: list[dict[str, Any]] = (),
 ) -> dict[str, Any]:
@@ -320,7 +298,6 @@ def extract_game_insights(
 
     touchdowns = 0
     return_touchdowns = 0
-    long_touchdowns = 0
     big_plays = 0
     explosive_plays = 0
     turnovers = 0
@@ -340,7 +317,6 @@ def extract_game_insights(
         posteam = normalize_team_abbr(play.get("posteam"))
         td_team = normalize_team_abbr(play.get("td_team"))
         yards = _to_float(play.get("yards_gained")) or 0.0
-        return_yards = _to_float(play.get("return_yards")) or 0.0
 
         is_td = _is_flag(play.get("touchdown"))
         if is_td:
@@ -350,8 +326,6 @@ def extract_game_insights(
             )
             if is_ret_td:
                 return_touchdowns += 1
-            if yards >= LONG_TOUCHDOWN_YARDS or return_yards >= LONG_TOUCHDOWN_YARDS:
-                long_touchdowns += 1
 
         if play_type in ("pass", "run"):
             if yards >= BIG_PLAY_YARDS:
@@ -401,7 +375,7 @@ def extract_game_insights(
             elif posteam == away_abbr:
                 away_punts += 1
 
-    excitement_index, biggest_swing, competitive_q4 = _compute_wp_metrics(ordered)
+    competitive_q4 = _compute_competitive_q4(ordered)
 
     if player_stat_rows:
         best_passer_rating, standouts = _extract_standouts_from_player_stats(player_stat_rows)
@@ -414,21 +388,16 @@ def extract_game_insights(
         "finalMargin": margin,
         "wentToOvertime": went_to_overtime,
         "leadChanges": swings["lead_changes"],
-        "timesTied": swings["times_tied"],
         "largestComeback": largest_comeback,
         "decidedLate": went_to_overtime or go_ahead_late,
         "touchdowns": touchdowns,
         "returnTouchdowns": return_touchdowns,
-        "longTouchdowns": long_touchdowns,
         "bigPlays": big_plays,
         "explosivePlays": explosive_plays,
         "turnovers": turnovers,
         "sacks": sacks,
         "standoutPerformances": standouts,
         "isPostseason": is_postseason,
-        "isPrimetime": is_primetime,
-        "isConferenceGame": is_conference_game,
-        "bothTeamsWinning": both_teams_winning,
         "teamPenalties": [home_penalties, away_penalties],
         "teamPunts": [home_punts, away_punts],
         "passesDefended": passes_defended,
@@ -437,10 +406,6 @@ def extract_game_insights(
         "longFieldGoals": long_field_goals,
         "safeties": safeties,
     }
-    if excitement_index is not None:
-        insights["excitementIndex"] = excitement_index
-    if biggest_swing is not None:
-        insights["biggestSwing"] = biggest_swing
     if best_passer_rating is not None:
         insights["bestPasserRating"] = best_passer_rating
     if competitive_q4 is not None:
@@ -505,7 +470,6 @@ def _compute_scoring_swings(plays: list[dict[str, Any]]) -> dict[str, Any]:
     prev_diff = 0
     leader = 0
     lead_changes = 0
-    times_tied = 0
     largest_home_deficit = 0
     largest_away_deficit = 0
     last_home_go_ahead_late = False
@@ -514,8 +478,6 @@ def _compute_scoring_swings(plays: list[dict[str, Any]]) -> dict[str, Any]:
     for event in scoring_events:
         diff = event["home_score"] - event["away_score"]
         new_leader = 1 if diff > 0 else (-1 if diff < 0 else 0)
-        if new_leader == 0 and leader != 0:
-            times_tied += 1
         if new_leader != 0 and leader != 0 and new_leader != leader:
             lead_changes += 1
 
@@ -539,7 +501,6 @@ def _compute_scoring_swings(plays: list[dict[str, Any]]) -> dict[str, Any]:
 
     return {
         "lead_changes": lead_changes,
-        "times_tied": times_tied,
         "largest_home_deficit": largest_home_deficit,
         "largest_away_deficit": largest_away_deficit,
         "last_home_go_ahead_late": last_home_go_ahead_late,
@@ -547,9 +508,7 @@ def _compute_scoring_swings(plays: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
-def _compute_wp_metrics(
-    plays: list[dict[str, Any]],
-) -> tuple[float | None, float | None, float | None]:
+def _compute_competitive_q4(plays: list[dict[str, Any]]) -> float | None:
     samples: list[tuple[int, float]] = []
     for play in plays:
         wp = _to_float(play.get("home_wp"))
@@ -559,22 +518,15 @@ def _compute_wp_metrics(
         samples.append((qtr, wp))
 
     if len(samples) < MIN_WIN_PROBABILITY_SAMPLES:
-        return None, None, None
-
-    swings = [abs(samples[i + 1][1] - samples[i][1]) for i in range(len(samples) - 1)]
-    excitement = round(sum(swings), 4)
-    biggest = round(max(swings), 4)
+        return None
 
     q4_samples = [wp for qtr, wp in samples if qtr >= 4]
     if not q4_samples:
-        competitive_q4 = None
-    else:
-        competitive = sum(
-            1 for wp in q4_samples if COMPETITIVE_WIN_PROB_MIN <= wp <= COMPETITIVE_WIN_PROB_MAX
-        )
-        competitive_q4 = round(competitive / len(q4_samples), 4)
-
-    return excitement, biggest, competitive_q4
+        return None
+    competitive = sum(
+        1 for wp in q4_samples if COMPETITIVE_WIN_PROB_MIN <= wp <= COMPETITIVE_WIN_PROB_MAX
+    )
+    return round(competitive / len(q4_samples), 4)
 
 
 def _extract_standouts_from_player_stats(
@@ -873,10 +825,9 @@ def _dedupe_performances(candidates: list[dict[str, Any]]) -> list[dict[str, Any
 
 def _compute_team_records(
     season_games: list[dict[str, Any]],
-) -> tuple[dict[tuple[str, str], tuple[int, int, int]], dict[tuple[str, str], str]]:
-    """Computes pre-game and display W-L(-T) records for every team in every game."""
+) -> dict[tuple[str, str], str]:
+    """Computes display W-L(-T) records for every team in every game."""
     standings: dict[str, list[int]] = defaultdict(lambda: [0, 0, 0])
-    pre_records: dict[tuple[str, str], tuple[int, int, int]] = {}
     post_records: dict[tuple[str, str], tuple[int, int, int]] = {}
     pending_games: list[tuple[str, str, str]] = []
 
@@ -888,10 +839,6 @@ def _compute_team_records(
         away = normalize_team_abbr(row.get("away_team"))
         if not home or not away:
             continue
-        home_pre = tuple(standings[home])
-        away_pre = tuple(standings[away])
-        pre_records[(game_id, home)] = (home_pre[0], home_pre[1], home_pre[2])
-        pre_records[(game_id, away)] = (away_pre[0], away_pre[1], away_pre[2])
 
         home_score = _to_int(row.get("home_score"))
         away_score = _to_int(row.get("away_score"))
@@ -920,7 +867,7 @@ def _compute_team_records(
         display_records[(game_id, home)] = _format_record(tuple(standings[home]))  # type: ignore[arg-type]
         display_records[(game_id, away)] = _format_record(tuple(standings[away]))  # type: ignore[arg-type]
 
-    return pre_records, display_records
+    return display_records
 
 
 def _format_record(record: tuple[int, int, int]) -> str:

@@ -423,9 +423,6 @@ class ExtractTests(unittest.TestCase):
             away_score=10,
             went_to_overtime=False,
             is_postseason=False,
-            is_primetime=True,
-            is_conference_game=True,
-            both_teams_winning=True,
             pbp_rows=pbp,
             player_stat_rows=player_stats,
         )
@@ -433,12 +430,10 @@ class ExtractTests(unittest.TestCase):
         self.assertEqual(22, insights["totalPoints"])
         self.assertEqual(2, insights["finalMargin"])
         self.assertEqual(3, insights["leadChanges"])
-        self.assertEqual(1, insights["timesTied"])
         self.assertEqual(7, insights["largestComeback"])
         self.assertTrue(insights["decidedLate"])
         self.assertEqual(2, insights["touchdowns"])
         self.assertEqual(1, insights["returnTouchdowns"])
-        self.assertEqual(2, insights["longTouchdowns"])
         self.assertEqual(1, insights["bigPlays"])
         self.assertEqual(2, insights["explosivePlays"])
         self.assertEqual(2, insights["turnovers"])
@@ -452,8 +447,6 @@ class ExtractTests(unittest.TestCase):
         self.assertEqual([1, 0], insights["teamPunts"])
         # 5 of 6 Q4 plays are inside [0.10, 0.90]
         self.assertAlmostEqual(5 / 6, insights["competitiveQ4Fraction"], places=4)
-        self.assertGreater(insights["excitementIndex"], 0.0)
-        self.assertGreater(insights["biggestSwing"], 0.0)
         # Geno Smith (135.0) + Devon Witherspoon (deduplicated to highest-rated line)
         self.assertEqual(135.0, insights["bestPasserRating"])
         names = [p["playerName"] for p in insights["standoutPerformances"]]
@@ -487,9 +480,6 @@ class ExtractTests(unittest.TestCase):
             away_score=14,
             went_to_overtime=False,
             is_postseason=False,
-            is_primetime=False,
-            is_conference_game=False,
-            both_teams_winning=False,
             pbp_rows=pbp,
             player_stat_rows=[],
         )
@@ -563,14 +553,10 @@ class ExtractTests(unittest.TestCase):
         self.assertEqual("FINAL", w1_entry["game"]["status"]["state"])
         self.assertEqual("1-0", w1_entry["game"]["home"]["record"])
         self.assertEqual("0-1", w1_entry["game"]["away"]["record"])
-        self.assertTrue(w1_entry["game"]["isConferenceGame"])
-        self.assertFalse(w1_entry["game"]["isPrimetime"])
         self.assertNotIn("insights", w1_entry)  # No PBP yet -> omitted
 
         w2_entry = week_files["2025/REG-2.json"]["games"][0]
         self.assertEqual("LA", w2_entry["game"]["home"]["abbreviation"])
-        self.assertTrue(w2_entry["game"]["isPrimetime"])
-        self.assertFalse(w2_entry["game"]["isConferenceGame"])
         self.assertEqual("SCHEDULED", w2_entry["game"]["status"]["state"])
 
         with tempfile.TemporaryDirectory() as tmp:

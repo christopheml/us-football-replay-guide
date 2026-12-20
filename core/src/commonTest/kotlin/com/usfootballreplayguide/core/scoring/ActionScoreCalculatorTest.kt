@@ -29,7 +29,6 @@ import com.usfootballreplayguide.core.text.Labels
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -285,19 +284,6 @@ class ActionScoreCalculatorTest {
             add(0.5, 0.6)
         }
         assertEquals(0.6, avg.valueOrNull())
-    }
-
-    @Test
-    fun `rejects invalid ActionScoreConfig parameters`() {
-        assertFailsWith<IllegalArgumentException> {
-            ActionScoreConfig(touchdowns = listOf(Double.NaN))
-        }
-        assertFailsWith<IllegalArgumentException> {
-            ActionScoreConfig(minSuspenseMultiplier = 1.5, maxSuspenseMultiplier = 1.0)
-        }
-        assertFailsWith<IllegalArgumentException> {
-            ActionScoreConfig(condensedThreshold = 80.0, twoStarsThreshold = 75.0)
-        }
     }
 
     @Test

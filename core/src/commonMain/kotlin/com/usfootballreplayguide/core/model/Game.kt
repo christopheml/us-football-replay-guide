@@ -34,10 +34,6 @@ data class Game(
     val away: Team,
     val status: GameStatus,
     val venue: String? = null,
-    val broadcast: String? = null,
-    /** National prime time window (Thursday/Sunday/Monday night). Feeds the "stakes" criterion. */
-    val isPrimetime: Boolean = false,
-    val isConferenceGame: Boolean = false,
     /** Null until the user asks for it, or while spoiler-free mode hides it. */
     val result: GameResult? = null,
     /** Cumulative action score; only [ActionScore.verdict] is spoiler-free. */
@@ -56,7 +52,7 @@ data class Game(
      * waiting for feed results. [status] and [isRateable] remain strictly driven by feed data.
      */
     fun effectiveState(now: Instant = Clock.System.now()): GameState = when (status.state) {
-        GameState.FINAL, GameState.POSTPONED -> status.state
+        GameState.FINAL -> status.state
 
         GameState.SCHEDULED, GameState.IN_PROGRESS -> when {
             now < kickoff -> GameState.SCHEDULED

@@ -460,7 +460,6 @@ private fun InfoCard(game: Game) {
             Text(Strings.gameInfoTitle, style = MaterialTheme.typography.titleSmall)
             InfoRow(Strings.kickoffLabel, Formatting.dayAndTime(game.kickoff))
             game.venue?.let { InfoRow(Strings.venueLabel, it) }
-            game.broadcast?.let { InfoRow(Strings.broadcastLabel, it) }
         }
     }
 }

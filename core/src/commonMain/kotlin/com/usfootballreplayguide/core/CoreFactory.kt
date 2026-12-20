@@ -30,9 +30,6 @@ import com.usfootballreplayguide.core.data.remote.NflverseFeedApi
 import com.usfootballreplayguide.core.data.remote.createAssetHttpClient
 import com.usfootballreplayguide.core.data.remote.createFeedHttpClient
 import com.usfootballreplayguide.core.data.remote.platformHttpEngine
-import com.usfootballreplayguide.core.scoring.ActionScoreCalculator
-import com.usfootballreplayguide.core.scoring.ActionScoreConfig
-import kotlin.time.Clock
 
 /**
  * The module's only entry point: platform code gets a [GameRepository] and asset fetcher without
@@ -40,20 +37,11 @@ import kotlin.time.Clock
  */
 object CoreFactory {
 
-    fun createGameRepository(
-        cache: GameDataCache = InMemoryGameDataCache(),
-        config: ActionScoreConfig = ActionScoreConfig.Default,
-        clock: Clock = Clock.System,
-        feedBaseUrl: String = NflverseFeedApi.DEFAULT_BASE_URL,
-    ): GameRepository = DefaultGameRepository(
-        api = NflverseFeedApi(
-            client = createFeedHttpClient(platformHttpEngine()),
-            baseUrl = feedBaseUrl,
-        ),
-        cache = cache,
-        actionCalculator = ActionScoreCalculator(config),
-        clock = clock,
-    )
+    fun createGameRepository(cache: GameDataCache = InMemoryGameDataCache()): GameRepository =
+        DefaultGameRepository(
+            api = NflverseFeedApi(client = createFeedHttpClient(platformHttpEngine())),
+            cache = cache,
+        )
 
     fun createBytesFetcher(): RemoteBytesFetcher =
         KtorBytesFetcher(createAssetHttpClient(platformHttpEngine()))

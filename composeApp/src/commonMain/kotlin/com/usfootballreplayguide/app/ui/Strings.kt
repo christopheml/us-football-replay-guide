@@ -51,7 +51,6 @@ object Strings {
     const val inProgress = "En cours"
     const val awaitingRating = "En attente"
     const val finished = "Terminé"
-    const val postponed = "Reporté"
 
     const val emptyWeek = "Aucun match pour cette semaine."
     const val emptyMustWatch =
@@ -125,7 +124,6 @@ object Strings {
 
     const val gameInfoTitle = "Informations"
     const val venueLabel = "Stade"
-    const val broadcastLabel = "Diffusion"
     const val kickoffLabel = "Coup d'envoi"
 
     fun weekShort(week: SeasonWeek): String = when (week.phase) {
