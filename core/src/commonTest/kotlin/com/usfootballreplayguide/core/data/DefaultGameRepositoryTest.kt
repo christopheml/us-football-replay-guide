@@ -501,4 +501,21 @@ class DefaultGameRepositoryTest {
             assertEquals(2, attempts)
         }
     }
+
+    @Test
+    fun `feed http client does not retry network exceptions`() = runTest {
+        var attempts = 0
+        val engine = MockEngine {
+            attempts++
+            throw RuntimeException("connect timeout")
+        }
+        val repo = DefaultGameRepository(
+            api = NflverseFeedApi(createFeedHttpClient(engine)),
+            cache = InMemoryGameDataCache(),
+        )
+        repo.use {
+            assertTrue(it.schedule(week).isFailure)
+            assertEquals(1, attempts)
+        }
+    }
 }
