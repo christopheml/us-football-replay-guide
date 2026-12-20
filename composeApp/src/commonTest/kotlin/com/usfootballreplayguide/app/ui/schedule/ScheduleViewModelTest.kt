@@ -215,4 +215,45 @@ class ScheduleViewModelTest {
             assertEquals(1, rateCalls)
             assertNotNull(vm.state.value.games.single().actionScore)
         }
+
+    @Test
+    fun `sync picks up newly finished games without flashing loading or overwriting on error`() =
+        runTest(testDispatcher) {
+            var currentGames = listOf(game("w1-g1", week1, state = GameState.SCHEDULED))
+            var failNext = false
+            val repo = FakeRepository(
+                current = week1,
+                onSchedule = { _, refresh ->
+                    assertFalse(
+                        refresh,
+                        "sync must rely on repository cache TTL rather than forcing refresh",
+                    )
+                    if (failNext) {
+                        Result.failure(RuntimeException("offline"))
+                    } else {
+                        Result.success(currentGames)
+                    }
+                },
+            )
+
+            val vm = ScheduleViewModel(repo, InMemoryAppPreferences())
+            advanceUntilIdle()
+            assertEquals(GameState.SCHEDULED, vm.state.value.games.single().status.state)
+
+            // Simulate another screen or background digest updating the shared cache overnight.
+            val scored = rated("w1-g1", 88.0).actionScore
+            currentGames = listOf(game("w1-g1", week1, state = GameState.FINAL, score = scored))
+            vm.sync()
+            assertFalse(vm.state.value.loading, "sync must not flash a full-screen loader")
+            advanceUntilIdle()
+            assertEquals(GameState.FINAL, vm.state.value.games.single().status.state)
+            assertEquals(scored, vm.state.value.games.single().actionScore)
+
+            // A transient network failure during background sync must keep existing games visible.
+            failNext = true
+            vm.sync()
+            advanceUntilIdle()
+            assertFalse(vm.state.value.failed)
+            assertEquals(scored, vm.state.value.games.single().actionScore)
+        }
 }

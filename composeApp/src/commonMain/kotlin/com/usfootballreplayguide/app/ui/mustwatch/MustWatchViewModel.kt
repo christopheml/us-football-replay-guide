@@ -71,10 +71,21 @@ class MustWatchViewModel(
 
     fun refresh() = load(refresh = true)
 
-    private fun load(refresh: Boolean) {
+    /**
+     * Re-reads recent games from the repository without flashing a full-screen loader when games
+     * are already displayed, keeping this tab in sync with Schedule and the morning digest.
+     */
+    fun sync() {
+        if (loadJob?.isActive == true) return
+        load(refresh = false, silent = _state.value.games.isNotEmpty())
+    }
+
+    private fun load(refresh: Boolean, silent: Boolean = false) {
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
-            _state.update { it.copy(loading = true, failed = false) }
+            if (!silent) {
+                _state.update { it.copy(loading = true, failed = false) }
+            }
             val current = repository.currentWeek()
             _state.update { it.copy(currentWeek = current) }
             val weeks = listOfNotNull(current, current.previous())
@@ -82,7 +93,9 @@ class MustWatchViewModel(
 
             val results = weeks.map { repository.schedule(it, refresh) }
             if (results.all { it.isFailure }) {
-                _state.update { it.copy(loading = false, failed = true) }
+                if (!silent || _state.value.games.isEmpty()) {
+                    _state.update { it.copy(loading = false, failed = true) }
+                }
                 return@launch
             }
 
@@ -97,20 +110,28 @@ class MustWatchViewModel(
                 return@launch
             }
 
-            _state.update { it.copy(games = games.sortedByDescending { game -> game.kickoff }) }
+            _state.update {
+                it.copy(
+                    games = games.sortedByDescending { game -> game.kickoff },
+                    failed = false,
+                )
+            }
 
             // Stay in the loading state until every rating has landed, otherwise the screen
             // flashes "nothing to watch" while the box scores are still being fetched.
-            repository.rateWeek(games, refresh = refresh) { rated ->
-                _state.update { state ->
-                    val updated = state.games.map { game ->
-                        if (game.id == rated.gameId) {
-                            game.copy(actionScore = rated.actionScore)
-                        } else {
-                            game
+            val pending = games.filter { refresh || it.actionScore == null }
+            if (pending.isNotEmpty()) {
+                repository.rateWeek(pending, refresh = refresh) { rated ->
+                    _state.update { state ->
+                        val updated = state.games.map { game ->
+                            if (game.id == rated.gameId) {
+                                game.copy(actionScore = rated.actionScore)
+                            } else {
+                                game
+                            }
                         }
+                        state.copy(games = updated)
                     }
-                    state.copy(games = updated)
                 }
             }
             _state.update { it.copy(loading = false) }
