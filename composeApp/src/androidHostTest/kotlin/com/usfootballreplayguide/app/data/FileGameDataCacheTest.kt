@@ -20,6 +20,7 @@
 
 package com.usfootballreplayguide.app.data
 
+import com.usfootballreplayguide.core.data.cache.CachedRating
 import com.usfootballreplayguide.core.model.ActionScore
 import com.usfootballreplayguide.core.model.ActionScoreLine
 import com.usfootballreplayguide.core.model.ActionSignal
@@ -159,5 +160,55 @@ class FileGameDataCacheTest {
             val restored = assertNotNull(freshReader.rating(game.id))
             assertEquals(ActionVerdict.WATCH_TWO_STARS, restored.actionScore.verdict)
             assertEquals(listOf(game), freshReader.schedule(week)?.games)
+        }
+
+    @Test
+    fun `putWeek persists schedule and ratings together and prunes older seasons`() =
+        withTempDir { dir ->
+            val file = File(dir, "game-cache.json")
+            val cache = FileGameDataCache(file)
+
+            val oldWeek = SeasonWeek(2024, SeasonPhase.REGULAR, 18)
+            val oldGame = sampleGame(id = "2024_18_SF_SEA").copy(week = oldWeek)
+            cache.putWeek(
+                week = oldWeek,
+                games = listOf(oldGame),
+                ratings = mapOf(
+                    oldGame.id to CachedRating(
+                        actionScore = sampleScore(),
+                        insights = sampleInsights(oldGame.id),
+                        fetchedAt = fetchedAt,
+                    ),
+                ),
+                fetchedAt = fetchedAt,
+            )
+            assertNotNull(cache.schedule(oldWeek))
+            assertNotNull(cache.rating(oldGame.id))
+
+            val newGame1 = sampleGame(id = "2025_03_SF_SEA")
+            val newGame2 = sampleGame(id = "2025_03_KC_BUF")
+            cache.putWeek(
+                week = week,
+                games = listOf(newGame1, newGame2),
+                ratings = mapOf(
+                    newGame1.id to CachedRating(
+                        actionScore = sampleScore(),
+                        insights = sampleInsights(newGame1.id),
+                        fetchedAt = fetchedAt,
+                    ),
+                    newGame2.id to CachedRating(
+                        actionScore = sampleScore(),
+                        insights = sampleInsights(newGame2.id),
+                        fetchedAt = fetchedAt,
+                    ),
+                ),
+                fetchedAt = fetchedAt,
+            )
+
+            val reader = FileGameDataCache(file)
+            assertNull(reader.schedule(oldWeek), "older season schedule must be pruned")
+            assertNull(reader.rating(oldGame.id), "older season rating must be pruned")
+            assertEquals(listOf(newGame1, newGame2), reader.schedule(week)?.games)
+            assertEquals(setOf(newGame1.id, newGame2.id), reader.allRatings().keys)
         }
 }

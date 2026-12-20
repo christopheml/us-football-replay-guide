@@ -223,19 +223,19 @@ internal class DefaultGameRepository(
         val ordered = feed.games.sortedBy { it.game.kickoff }
         val games = ordered.map { it.game.copy(actionScore = null) }
         val ratedById = mutableMapOf<String, RatedGame>()
+        val cachedRatings = mutableMapOf<String, CachedRating>()
 
         for (entry in ordered) {
             val insights = entry.insights ?: continue
             val actionScore = actionCalculator.score(insights)
-            cache.putRating(
-                gameId = entry.game.id,
+            cachedRatings[entry.game.id] = CachedRating(
                 actionScore = actionScore,
                 insights = insights,
                 fetchedAt = now,
             )
             ratedById[entry.game.id] = RatedGame(entry.game.id, actionScore, insights)
         }
-        cache.putSchedule(week, games, now)
+        cache.putWeek(week, games, cachedRatings, now)
         return games to ratedById
     }
 
