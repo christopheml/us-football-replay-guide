@@ -220,11 +220,5 @@ class SettingsAndModelTest {
             GameState.FINAL,
             finalGame.effectiveState(Instant.parse("2025-09-21T16:00:00Z")),
         )
-
-        val postponed = stubGame(GameState.POSTPONED)
-        assertEquals(
-            GameState.POSTPONED,
-            postponed.effectiveState(Instant.parse("2025-09-21T22:00:00Z")),
-        )
     }
 }

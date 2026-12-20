@@ -108,11 +108,7 @@ fun GameCard(
                     softWrap = false,
                 )
                 Text(
-                    text = listOfNotNull(
-                        game.broadcast,
-                        Formatting.statusLabel(game, revealed = revealed, now = now),
-                    )
-                        .joinToString(" · "),
+                    text = Formatting.statusLabel(game, revealed = revealed, now = now),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -169,7 +165,6 @@ private fun RatingSlot(game: Game, ratingInProgress: Boolean, now: Instant) {
                     GameState.SCHEDULED -> Strings.upcoming
                     GameState.IN_PROGRESS -> Strings.inProgress
                     GameState.FINAL -> Strings.awaitingRating
-                    GameState.POSTPONED -> Strings.postponed
                 }
                 Surface(
                     shape = MaterialTheme.shapes.small,

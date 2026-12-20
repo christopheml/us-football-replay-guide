@@ -75,8 +75,6 @@ internal object NflverseFeedFixtures {
               "wentToOvertime": false
             },
             "venue": "Lumen Field",
-            "isPrimetime": false,
-            "isConferenceGame": true,
             "result": {
               "homeScore": 24,
               "awayScore": 21,
@@ -89,18 +87,14 @@ internal object NflverseFeedFixtures {
             "finalMargin": 3,
             "wentToOvertime": false,
             "leadChanges": 4,
-            "timesTied": 2,
             "largestComeback": 10,
             "decidedLate": true,
             "touchdowns": 5,
             "returnTouchdowns": 1,
-            "longTouchdowns": 1,
             "bigPlays": 3,
             "explosivePlays": 7,
             "turnovers": 2,
             "sacks": 5,
-            "excitementIndex": 2.45,
-            "biggestSwing": 0.34,
             "bestPasserRating": 118.4,
             "standoutPerformances": [
               {
@@ -112,9 +106,6 @@ internal object NflverseFeedFixtures {
               }
             ],
             "isPostseason": false,
-            "isPrimetime": false,
-            "isConferenceGame": true,
-            "bothTeamsWinning": false,
             "teamPenalties": [5, 4],
             "teamPunts": [3, 4],
             "passesDefended": 8,
@@ -153,9 +144,7 @@ internal object NflverseFeedFixtures {
               "period": 0,
               "wentToOvertime": false
             },
-            "venue": "Highmark Stadium",
-            "isPrimetime": true,
-            "isConferenceGame": true
+            "venue": "Highmark Stadium"
           }
         }
       ]

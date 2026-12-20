@@ -51,7 +51,6 @@ data class GameInsights(
     val finalMargin: Int,
     val wentToOvertime: Boolean = false,
     val leadChanges: Int = 0,
-    val timesTied: Int = 0,
     /** Largest deficit the eventual winner came back from. */
     val largestComeback: Int = 0,
     /** The winning score came in the last two minutes of regulation, or in overtime. */
@@ -59,25 +58,15 @@ data class GameInsights(
     val touchdowns: Int? = null,
     /** Interception, fumble, punt and kickoff return touchdowns. */
     val returnTouchdowns: Int? = null,
-    /** Touchdowns of 40+ yards. */
-    val longTouchdowns: Int? = null,
     /** Scrimmage plays of 30+ yards. */
     val bigPlays: Int? = null,
     /** Scrimmage plays of 20+ yards, [bigPlays] included. */
     val explosivePlays: Int? = null,
     val turnovers: Int? = null,
     val sacks: Int? = null,
-    /** Sum of absolute win probability swings across the game ("excitement index"). */
-    val excitementIndex: Double? = null,
-    /** Largest win probability swing on a single play, 0.0..1.0. */
-    val biggestSwing: Double? = null,
     val bestPasserRating: Double? = null,
     val standoutPerformances: List<StandoutPerformance> = emptyList(),
     val isPostseason: Boolean = false,
-    val isPrimetime: Boolean = false,
-    val isConferenceGame: Boolean = false,
-    /** Both teams had a winning record going into the game. */
-    val bothTeamsWinning: Boolean = false,
     /** Accepted penalties per team (e.g. `[7, 10]`). */
     val teamPenalties: List<Int>? = null,
     /** Punts per team (e.g. `[4, 5]`). */
