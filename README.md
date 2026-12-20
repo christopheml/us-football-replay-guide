@@ -25,7 +25,7 @@ Verdicts exposés :
 ## Sans spoiler
 
 - Les scores, bilans d'équipe, indicateurs de prolongation et détails de la **semaine en cours** et de la **semaine précédente** sont masqués par défaut jusqu'à révélation manuelle ; les journées plus anciennes sont affichées automatiquement.
-- Avant révélation, seuls le match et son verdict (`À voir ★..★★★`, `Highlights uniquement`, `À zapper`) sont visibles — y compris dans les listes, la notification du matin et la ligne de commande.
+- Avant révélation, seuls le match et son verdict (`À voir ★..★★★`, `Highlights uniquement`, `À zapper`) sont visibles — y compris dans les listes et la notification du matin.
 - Les valeurs numériques, le détail du scoring, les statistiques marquantes, les bilans d'équipe sur les matchs terminés et les indicateurs de prolongation restent masqués jusqu'à la révélation.
 
 ## Architecture
@@ -34,11 +34,10 @@ Verdicts exposés :
 core/          logique partagée pure Kotlin, sans API Android : modèle, Action Scoring, client flux nflverse
 composeApp/    interface Jetpack Compose, ViewModels, cache local et notifications Android
 androidApp/    coquille d'application Android (manifest, ressources, packaging APK)
-cli/           ligne de commande : verdicts de la semaine en cours ou d'une semaine donnée
 data_pipeline/ générateur Python qui transforme les datasets nflverse en JSON statiques par semaine
 ```
 
-Les données NFL proviennent de [nflverse](https://github.com/nflverse/nflverse-data) (sous licence [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/)). Un workflow GitHub Actions (`publish-data.yml`) extrait les `GameInsights` de la saison en cours et publie des fichiers JSON légers (~5–15 Ko par semaine) sur GitHub Pages (`https://christopheml.github.io/us-football-replay-guide/data/`), sans commiter de données dans Git. L'application Android et le CLI ne téléchargent qu'un fichier JSON par semaine et calculent l'ActionScore localement dans `:core`.
+Les données NFL proviennent de [nflverse](https://github.com/nflverse/nflverse-data) (sous licence [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/)). Un workflow GitHub Actions (`publish-data.yml`) extrait les `GameInsights` de la saison en cours et publie des fichiers JSON légers (~5–15 Ko par semaine) sur GitHub Pages (`https://christopheml.github.io/us-football-replay-guide/data/`), sans commiter de données dans Git. L'application Android ne télécharge qu'un fichier JSON par semaine et calcule l'ActionScore localement dans `:core`.
 
 Pour activer la publication sur GitHub Pages, configurer une fois dans le dépôt : *Settings → Pages → Build and deployment → Source: GitHub Actions*, puis lancer `Publish NFL data feed` (ou attendre le cron).
 
@@ -51,19 +50,12 @@ python3 -m unittest discover -s data_pipeline/tests -v
 # Génération locale du flux statique (nécessite `pip install -r data_pipeline/requirements.txt`)
 python3 -m data_pipeline.generate --output site
 
-# Tests de la logique partagée et compilation du CLI, sans SDK Android
-./gradlew -PskipAndroidApp=true :core:jvmTest :cli:compileKotlin
+# Tests de la logique partagée, sans SDK Android
+./gradlew -PskipAndroidApp=true :core:jvmTest
 
 # Application Android (debug / release minifié R8)
 ./gradlew :androidApp:assembleDebug
 ./gradlew :androidApp:assembleRelease
-
-# Verdicts de la semaine en cours dans le terminal, sans spoiler
-./gradlew :cli:run
-
-# Autre semaine de saison régulière et/ou affichage des scores et du détail
-./gradlew :cli:run --args="--week 3"
-./gradlew :cli:run --args="--week 3 --spoilers"
 
 # Formatage du code (ktlint, style IntelliJ IDEA) et en-têtes de licence GPL v3 (.kt, .gradle.kts, .py)
 ./gradlew spotlessApply
@@ -132,7 +124,7 @@ ANDROID_KEY_PASSWORD=... \
 
 ## Intégration continue
 
-- `ci.yml` exécute les tests Python `data_pipeline`, les tests `:core` et `:composeApp`, compile `:cli`, assemble `:androidApp:assembleDebug` et vérifie le formatage (`spotlessCheck`) à chaque push et chaque PR.
+- `ci.yml` exécute les tests Python `data_pipeline`, les tests `:core` et `:composeApp`, assemble `:androidApp:assembleDebug` et vérifie le formatage (`spotlessCheck`) à chaque push et chaque PR.
 - `publish-data.yml` génère le flux JSON statique de la saison en cours depuis `nflverse` et le déploie sur GitHub Pages (crons calés sur les créneaux de matchs NFL + déclenchement manuel `workflow_dispatch`).
 - `build-apk.yml` compile les APK debug et release sur `main` (et via `workflow_dispatch`), signe l'APK release lorsque les secrets sont configurés (sinon produit un artefact non signé), et publie une GitHub Release avec l'APK signé sur les tags `v*`.
 

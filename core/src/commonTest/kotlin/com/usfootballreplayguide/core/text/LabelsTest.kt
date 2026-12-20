@@ -22,8 +22,6 @@ package com.usfootballreplayguide.core.text
 
 import com.usfootballreplayguide.core.model.ActionSignal
 import com.usfootballreplayguide.core.model.ActionVerdict
-import com.usfootballreplayguide.core.model.SeasonPhase
-import com.usfootballreplayguide.core.model.SeasonWeek
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -37,25 +35,6 @@ class LabelsTest {
         assertEquals("À voir ★", Labels.verdict(ActionVerdict.WATCH_ONE_STAR))
         assertEquals("Highlights uniquement", Labels.verdict(ActionVerdict.HIGHLIGHTS_ONLY))
         assertEquals("À zapper", Labels.verdict(ActionVerdict.SKIP))
-    }
-
-    @Test
-    fun `formats weeks across preseason regular and postseason rounds with safe fallback`() {
-        assertEquals("Présaison 1", Labels.week(SeasonWeek(2025, SeasonPhase.PRESEASON, 1)))
-        assertEquals("Présaison 3", Labels.week(SeasonWeek(2025, SeasonPhase.PRESEASON, 3)))
-        assertEquals("Semaine 1", Labels.week(SeasonWeek(2025, SeasonPhase.REGULAR, 1)))
-        assertEquals("Semaine 18", Labels.week(SeasonWeek(2025, SeasonPhase.REGULAR, 18)))
-
-        assertEquals("Wild Card", Labels.week(SeasonWeek(2025, SeasonPhase.POSTSEASON, 1)))
-        assertEquals("Tour de division", Labels.week(SeasonWeek(2025, SeasonPhase.POSTSEASON, 2)))
-        assertEquals(
-            "Finales de conférence",
-            Labels.week(SeasonWeek(2025, SeasonPhase.POSTSEASON, 3)),
-        )
-        assertEquals("Pro Bowl", Labels.week(SeasonWeek(2025, SeasonPhase.POSTSEASON, 4)))
-        assertEquals("Super Bowl", Labels.week(SeasonWeek(2025, SeasonPhase.POSTSEASON, 5)))
-        assertEquals("Playoffs 0", Labels.week(SeasonWeek(2025, SeasonPhase.POSTSEASON, 0)))
-        assertEquals("Playoffs 6", Labels.week(SeasonWeek(2025, SeasonPhase.POSTSEASON, 6)))
     }
 
     @Test

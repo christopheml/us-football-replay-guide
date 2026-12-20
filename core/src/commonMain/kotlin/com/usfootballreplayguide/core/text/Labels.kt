@@ -22,12 +22,9 @@ package com.usfootballreplayguide.core.text
 
 import com.usfootballreplayguide.core.model.ActionSignal
 import com.usfootballreplayguide.core.model.ActionVerdict
-import com.usfootballreplayguide.core.model.SeasonPhase
-import com.usfootballreplayguide.core.model.SeasonWeek
 
 /**
- * Wording shared by every front end (the app and the command line), so a verdict reads the same
- * everywhere without revealing a result.
+ * Spoiler-free domain labels for action verdicts and scoring signals.
  */
 object Labels {
 
@@ -56,20 +53,5 @@ object Labels {
         ActionSignal.STANDOUT_PERFORMANCE -> "Perf"
         ActionSignal.PUNTS -> franchise?.let { "Punts >$it/éq" } ?: "Punts"
         ActionSignal.PENALTIES -> franchise?.let { "Fautes >$it/éq" } ?: "Fautes"
-    }
-
-    fun week(week: SeasonWeek): String = when (week.phase) {
-        SeasonPhase.PRESEASON -> "Présaison ${week.number}"
-
-        SeasonPhase.REGULAR -> "Semaine ${week.number}"
-
-        SeasonPhase.POSTSEASON -> when (week.number) {
-            1 -> "Wild Card"
-            2 -> "Tour de division"
-            3 -> "Finales de conférence"
-            4 -> "Pro Bowl"
-            5 -> "Super Bowl"
-            else -> "Playoffs ${week.number}"
-        }
     }
 }
