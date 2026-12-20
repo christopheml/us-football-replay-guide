@@ -59,57 +59,6 @@ data class ActionScoreConfig(
     val highlightsThreshold: Double = 50.0,
     val blowoutHighlightsPositiveFloor: Double = 75.0,
 ) {
-    init {
-        val schedules = listOf(
-            touchdowns,
-            returnTouchdowns,
-            safeties,
-            turnovers,
-            turnoversOnDowns,
-            longFourthDownConversions,
-            bigPlays30Plus,
-            explosivePlays20To29,
-            sacks,
-            passesDefended,
-            longFieldGoals,
-            standoutPerformances,
-        )
-        require(schedules.all { list -> list.all { it.isFinite() && it >= 0.0 } }) {
-            "Positive point schedules must contain finite non-negative values"
-        }
-        require(puntFranchisePerTeam >= 0 && penaltyFranchisePerTeam >= 0) {
-            "Franchise allowances must be non-negative"
-        }
-        require(excessPuntPenalty.isFinite() && excessPuntPenalty >= 0.0) {
-            "excessPuntPenalty must be finite and non-negative"
-        }
-        require(excessPenaltyPenalty.isFinite() && excessPenaltyPenalty >= 0.0) {
-            "excessPenaltyPenalty must be finite and non-negative"
-        }
-        require(
-            minSuspenseMultiplier.isFinite() &&
-                maxSuspenseMultiplier.isFinite() &&
-                minSuspenseMultiplier > 0.0 &&
-                maxSuspenseMultiplier >= minSuspenseMultiplier,
-        ) {
-            "Suspense multipliers must be finite with 0 < min <= max"
-        }
-        require(
-            highlightsThreshold.isFinite() &&
-                condensedThreshold.isFinite() &&
-                twoStarsThreshold.isFinite() &&
-                threeStarsThreshold.isFinite() &&
-                highlightsThreshold <= condensedThreshold &&
-                condensedThreshold <= twoStarsThreshold &&
-                twoStarsThreshold <= threeStarsThreshold,
-        ) {
-            "Verdict thresholds must be finite and non-decreasing"
-        }
-        require(blowoutHighlightsPositiveFloor.isFinite()) {
-            "blowoutHighlightsPositiveFloor must be finite"
-        }
-    }
-
     companion object {
         val Default = ActionScoreConfig()
     }
