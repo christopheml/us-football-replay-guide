@@ -156,4 +156,55 @@ class MustWatchViewModelTest {
                 assertNotNull(vm.state.value.games.single().actionScore).verdict,
             )
         }
+
+    @Test
+    fun `sync picks up newly finished games without flashing loading or losing games on error`() =
+        runTest(testDispatcher) {
+            val score1 = ActionScore(
+                value = 84.0,
+                verdict = ActionVerdict.WATCH_TWO_STARS,
+                positivePoints = 84.0,
+                negativePoints = 0.0,
+                suspenseMultiplier = 1.0,
+                isBlowout = false,
+                cappedByBlowout = false,
+            )
+            val score2 = score1.copy(value = 92.0, verdict = ActionVerdict.WATCH_THREE_STARS)
+            val firstGame = game("g1", "2025-09-21T20:00:00Z", GameState.FINAL)
+                .copy(actionScore = score1)
+            val nightGame = game("g2", "2025-09-23T00:15:00Z", GameState.FINAL)
+                .copy(actionScore = score2)
+
+            var weekGames = listOf(firstGame)
+            var failNext = false
+            val repo = FakeRepository(
+                current = currentWeek,
+                onSchedule = { week, refresh ->
+                    assertFalse(refresh, "sync must rely on repository cache TTL")
+                    if (failNext) {
+                        Result.failure(RuntimeException("offline"))
+                    } else if (week == currentWeek) {
+                        Result.success(weekGames)
+                    } else {
+                        Result.success(emptyList())
+                    }
+                },
+            )
+
+            val vm = MustWatchViewModel(repo, InMemoryAppPreferences(), fixedClock)
+            advanceUntilIdle()
+            assertEquals(listOf("g1"), vm.state.value.games.map { it.id })
+
+            weekGames = listOf(firstGame, nightGame)
+            vm.sync()
+            assertFalse(vm.state.value.loading, "sync must not flash a loader when games are shown")
+            advanceUntilIdle()
+            assertEquals(listOf("g2", "g1"), vm.state.value.games.map { it.id })
+
+            failNext = true
+            vm.sync()
+            advanceUntilIdle()
+            assertFalse(vm.state.value.failed)
+            assertEquals(listOf("g2", "g1"), vm.state.value.games.map { it.id })
+        }
 }

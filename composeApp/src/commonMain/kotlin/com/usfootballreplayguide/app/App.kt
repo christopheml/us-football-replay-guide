@@ -38,14 +38,19 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -212,21 +217,49 @@ private fun HomeScreen(
         )
         val bottomPadding = PaddingValues(bottom = padding.calculateBottomPadding())
         when (tab) {
-            TAB_MUST_WATCH -> MustWatchScreen(
-                viewModel = viewModel { MustWatchViewModel(graph.repository, graph.preferences) },
-                onGameClick = onGameClick,
-                modifier = screenModifier,
-                contentPadding = bottomPadding,
-                listState = mustWatchListState,
-            )
+            TAB_MUST_WATCH -> {
+                val mustWatchViewModel = viewModel {
+                    MustWatchViewModel(graph.repository, graph.preferences)
+                }
+                SyncOnActive(key = mustWatchTrigger, onSync = mustWatchViewModel::sync)
+                MustWatchScreen(
+                    viewModel = mustWatchViewModel,
+                    onGameClick = onGameClick,
+                    modifier = screenModifier,
+                    contentPadding = bottomPadding,
+                    listState = mustWatchListState,
+                )
+            }
 
-            else -> ScheduleScreen(
-                viewModel = viewModel { ScheduleViewModel(graph.repository, graph.preferences) },
-                onGameClick = onGameClick,
-                modifier = screenModifier,
-                contentPadding = bottomPadding,
-                listState = scheduleListState,
-            )
+            else -> {
+                val scheduleViewModel = viewModel {
+                    ScheduleViewModel(graph.repository, graph.preferences)
+                }
+                SyncOnActive(key = Unit, onSync = scheduleViewModel::sync)
+                ScheduleScreen(
+                    viewModel = scheduleViewModel,
+                    onGameClick = onGameClick,
+                    modifier = screenModifier,
+                    contentPadding = bottomPadding,
+                    listState = scheduleListState,
+                )
+            }
         }
+    }
+}
+
+@Composable
+private fun SyncOnActive(key: Any?, onSync: () -> Unit) {
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val currentOnSync by rememberUpdatedState(onSync)
+    LaunchedEffect(key) { currentOnSync() }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                currentOnSync()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 }

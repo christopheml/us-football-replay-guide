@@ -100,8 +100,36 @@ class ScheduleViewModel(
         loadJob = viewModelScope.launch { load(week, refresh = true) }
     }
 
-    private suspend fun load(week: SeasonWeek, refresh: Boolean) {
-        _state.update { it.copy(loading = true, failed = false) }
+    /**
+     * Re-reads the selected week from the repository without flashing a loading state when games
+     * are already on screen, picking up updates written by other screens or the background digest.
+     */
+    fun sync() {
+        if (loadJob?.isActive == true) return
+        loadJob = viewModelScope.launch {
+            val current = repository.currentWeek()
+            val existingSelected = _state.value.selectedWeek
+            val targetWeek = existingSelected ?: current
+            _state.update { state ->
+                val weeks = if (state.weeks.isEmpty() || state.currentWeek?.year != current.year) {
+                    SeasonCalendar.weeksOf(current.year)
+                } else {
+                    state.weeks
+                }
+                state.copy(
+                    weeks = weeks,
+                    currentWeek = current,
+                    selectedWeek = targetWeek,
+                )
+            }
+            load(targetWeek, refresh = false, silent = _state.value.games.isNotEmpty())
+        }
+    }
+
+    private suspend fun load(week: SeasonWeek, refresh: Boolean, silent: Boolean = false) {
+        if (!silent) {
+            _state.update { it.copy(loading = true, failed = false) }
+        }
         val result = repository.schedule(week, refresh)
         result.fold(
             onSuccess = { games ->
@@ -109,7 +137,9 @@ class ScheduleViewModel(
                 rate(games, refresh)
             },
             onFailure = {
-                _state.update { it.copy(loading = false, failed = true) }
+                if (!silent || _state.value.games.isEmpty()) {
+                    _state.update { it.copy(loading = false, failed = true) }
+                }
             },
         )
     }

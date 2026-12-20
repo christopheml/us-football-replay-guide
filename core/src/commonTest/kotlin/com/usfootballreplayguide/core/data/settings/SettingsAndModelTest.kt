@@ -189,4 +189,48 @@ class SettingsAndModelTest {
             assertNull(team(bad).losses, "expected null losses for '$bad'")
         }
     }
+
+    @Test
+    fun `Game effectiveState transitions from scheduled to in-progress then final after 4 hours`() {
+        val kickoff = Instant.parse("2025-09-21T17:00:00Z")
+        fun stubGame(state: GameState) = Game(
+            id = "g1",
+            week = SeasonWeek(2025, SeasonPhase.REGULAR, 3),
+            kickoff = kickoff,
+            home = Team("1", "SEA", "Seattle Seahawks", "Seahawks"),
+            away = Team("2", "SF", "San Francisco 49ers", "49ers"),
+            status = GameStatus(state = state),
+        )
+
+        val scheduled = stubGame(GameState.SCHEDULED)
+        assertEquals(
+            GameState.SCHEDULED,
+            scheduled.effectiveState(Instant.parse("2025-09-21T16:59:59Z")),
+        )
+        assertEquals(
+            GameState.IN_PROGRESS,
+            scheduled.effectiveState(Instant.parse("2025-09-21T17:00:00Z")),
+        )
+        assertEquals(
+            GameState.IN_PROGRESS,
+            scheduled.effectiveState(Instant.parse("2025-09-21T20:59:59Z")),
+        )
+        assertEquals(
+            GameState.FINAL,
+            scheduled.effectiveState(Instant.parse("2025-09-21T21:00:00Z")),
+        )
+        assertFalse(scheduled.isRateable)
+
+        val finalGame = stubGame(GameState.FINAL)
+        assertEquals(
+            GameState.FINAL,
+            finalGame.effectiveState(Instant.parse("2025-09-21T16:00:00Z")),
+        )
+
+        val postponed = stubGame(GameState.POSTPONED)
+        assertEquals(
+            GameState.POSTPONED,
+            postponed.effectiveState(Instant.parse("2025-09-21T22:00:00Z")),
+        )
+    }
 }

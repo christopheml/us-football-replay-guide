@@ -45,7 +45,10 @@ import androidx.compose.ui.unit.dp
 import com.usfootballreplayguide.app.ui.Formatting
 import com.usfootballreplayguide.app.ui.Strings
 import com.usfootballreplayguide.core.model.Game
+import com.usfootballreplayguide.core.model.GameState
 import com.usfootballreplayguide.core.model.Team
+import kotlin.time.Clock
+import kotlin.time.Instant
 
 /**
  * One game in the season list.
@@ -61,6 +64,7 @@ fun GameCard(
     ratingInProgress: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    now: Instant = Clock.System.now(),
 ) {
     Card(
         onClick = onClick,
@@ -82,6 +86,7 @@ fun GameCard(
                 RatingSlot(
                     game = game,
                     ratingInProgress = ratingInProgress,
+                    now = now,
                 )
             }
 
@@ -105,7 +110,7 @@ fun GameCard(
                 Text(
                     text = listOfNotNull(
                         game.broadcast,
-                        Formatting.statusLabel(game, revealed = revealed),
+                        Formatting.statusLabel(game, revealed = revealed, now = now),
                     )
                         .joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall,
@@ -144,7 +149,7 @@ private fun TeamRow(team: Team, score: Int?, revealed: Boolean) {
 }
 
 @Composable
-private fun RatingSlot(game: Game, ratingInProgress: Boolean) {
+private fun RatingSlot(game: Game, ratingInProgress: Boolean, now: Instant) {
     val actionScore = game.actionScore
 
     Box(
@@ -159,22 +164,24 @@ private fun RatingSlot(game: Game, ratingInProgress: Boolean) {
                 strokeWidth = 2.dp,
             )
 
-            game.isRateable -> Text(
-                text = "—",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-
-            else -> Surface(
-                shape = MaterialTheme.shapes.small,
-                color = MaterialTheme.colorScheme.surfaceContainerHighest,
-            ) {
-                Text(
-                    text = Strings.upcoming,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                )
+            else -> {
+                val badgeLabel = when (game.effectiveState(now)) {
+                    GameState.SCHEDULED -> Strings.upcoming
+                    GameState.IN_PROGRESS -> Strings.inProgress
+                    GameState.FINAL -> Strings.awaitingRating
+                    GameState.POSTPONED -> Strings.postponed
+                }
+                Surface(
+                    shape = MaterialTheme.shapes.small,
+                    color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                ) {
+                    Text(
+                        text = badgeLabel,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                    )
+                }
             }
         }
     }
