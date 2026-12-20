@@ -136,18 +136,23 @@ def load_season_datasets(
 ]:
     """Fetches schedules, teams, play-by-play, and player stats for ``season``.
 
-    Play-by-play and player stats are allowed to be unavailable (e.g. before Week 1 of a new
-    season) so the schedule feed still publishes cleanly.
+    Play-by-play is allowed to be unavailable only when no game in the schedule has a score yet
+    (e.g. before Week 1 of a new season). Once scores exist, a play-by-play failure is re-raised
+    so the job does not publish a feed without verdicts. Player stats remain optional because the
+    extractor can fall back to PBP player stats.
     """
     import nflreadpy as nfl
 
     schedules_df = nfl.load_schedules([season])
+    schedule_rows = _select_existing(schedules_df, SCHEDULE_COLUMNS)
     teams_df = nfl.load_teams()
 
     try:
         pbp_df = nfl.load_pbp([season])
         pbp_rows = _select_existing(pbp_df, PBP_COLUMNS)
     except Exception as exc:  # noqa: BLE001 - nflreadpy raises varied HTTP/IO errors on 404
+        if _has_scored_games(schedule_rows):
+            raise
         LOGGER.warning("Play-by-play unavailable for season %d (%s); continuing without PBP.", season, exc)
         pbp_rows = []
 
@@ -163,11 +168,20 @@ def load_season_datasets(
         player_stat_rows = []
 
     return (
-        _select_existing(schedules_df, SCHEDULE_COLUMNS),
+        schedule_rows,
         _select_existing(teams_df, TEAM_COLUMNS),
         pbp_rows,
         player_stat_rows,
     )
+
+
+def _has_scored_games(schedule_rows: list[dict[str, Any]]) -> bool:
+    for row in schedule_rows:
+        for key in ("home_score", "away_score"):
+            value = row.get(key)
+            if value is not None and value != "" and value == value:
+                return True
+    return False
 
 
 def _select_existing(df: Any, wanted: tuple[str, ...]) -> list[dict[str, Any]]:
