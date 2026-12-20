@@ -149,12 +149,6 @@ class SettingsAndModelTest {
         // Spoiler-free: full-watch sorted by value, highlights sorted by newest kickoff (no leak).
         val spoilerFree = input.sortedWith(actionGameComparator())
         assertEquals(listOf("3h", "3l", "hl2", "hl1", "none"), spoilerFree.map { it.id })
-
-        // Spoilers enabled + earliest kickoff first (CLI mode): highlights sort by value too.
-        val revealed = input.sortedWith(
-            actionGameComparator(revealAllScores = true, newestKickoffFirst = false),
-        )
-        assertEquals(listOf("3h", "3l", "hl1", "hl2", "none"), revealed.map { it.id })
     }
 
     @Test

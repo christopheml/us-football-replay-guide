@@ -36,7 +36,6 @@ dependencyResolutionManagement {
 }
 
 include(":core")
-include(":cli")
 
 // The Android application module needs the Android SDK and Google's Maven repository.
 // Headless environments (CI running only the shared unit tests) can opt out with

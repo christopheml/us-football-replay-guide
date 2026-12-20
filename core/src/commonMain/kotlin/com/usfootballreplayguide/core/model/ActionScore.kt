@@ -107,33 +107,22 @@ data class ActionScore(
 }
 
 /**
- * Shared ordering for games by action verdict priority, best first.
+ * Shared spoiler-free ordering for games by action verdict priority, best first.
  *
- * Within a verdict tier, full-watch games (and all tiers when [revealAllScores] is true) sort by
- * descending score; otherwise tiers tie on score so numeric nuance never leaks among
- * `HIGHLIGHTS_ONLY` or `SKIP` games. Remaining ties break by [Game.kickoff].
+ * Within a verdict tier, full-watch games sort by descending score; `HIGHLIGHTS_ONLY` and `SKIP`
+ * games tie on score so numeric nuance never leaks. Remaining ties break by newest [Game.kickoff].
  */
-fun actionGameComparator(
-    revealAllScores: Boolean = false,
-    newestKickoffFirst: Boolean = true,
-    scoreOf: (Game) -> ActionScore? = { it.actionScore },
-): Comparator<Game> = Comparator { a, b ->
-    val scoreA = scoreOf(a)
-    val scoreB = scoreOf(b)
+fun actionGameComparator(): Comparator<Game> = Comparator { a, b ->
+    val scoreA = a.actionScore
+    val scoreB = b.actionScore
     val priorityCmp = (scoreA?.verdict?.priority ?: Int.MAX_VALUE)
         .compareTo(scoreB?.verdict?.priority ?: Int.MAX_VALUE)
     if (priorityCmp != 0) return@Comparator priorityCmp
 
-    val valueA = scoreA?.takeIf { revealAllScores || it.verdict.isFullWatch }?.value
-        ?: Double.NEGATIVE_INFINITY
-    val valueB = scoreB?.takeIf { revealAllScores || it.verdict.isFullWatch }?.value
-        ?: Double.NEGATIVE_INFINITY
+    val valueA = scoreA?.takeIf { it.verdict.isFullWatch }?.value ?: Double.NEGATIVE_INFINITY
+    val valueB = scoreB?.takeIf { it.verdict.isFullWatch }?.value ?: Double.NEGATIVE_INFINITY
     val valueCmp = valueB.compareTo(valueA)
     if (valueCmp != 0) return@Comparator valueCmp
 
-    if (newestKickoffFirst) {
-        b.kickoff.compareTo(a.kickoff)
-    } else {
-        a.kickoff.compareTo(b.kickoff)
-    }
+    b.kickoff.compareTo(a.kickoff)
 }
