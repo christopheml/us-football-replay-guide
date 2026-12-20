@@ -38,11 +38,6 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlinx.datetime.DateTimeUnit
-import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.atStartOfDayIn
-import kotlinx.datetime.plus
 import kotlin.concurrent.Volatile
 import kotlin.math.abs
 import kotlin.time.Clock
@@ -166,17 +161,15 @@ internal class DefaultGameRepository(
         }
     }
 
-    override suspend fun ratedGamesOn(date: LocalDate, timeZone: TimeZone): Result<List<Game>> {
-        val dayStart = date.atStartOfDayIn(timeZone)
-        val dayEnd = date.plus(1, DateTimeUnit.DAY).atStartOfDayIn(timeZone)
-        // Use the feed's live week only when querying near today; for historical dates, derive the
-        // anchor week from the target day itself so [anchor, previous] covers the full window.
-        val anchorWeek = if (abs((clock.now() - dayStart).inWholeDays) <= NEAR_TODAY_DAYS) {
+    override suspend fun ratedGamesOn(from: Instant, until: Instant): Result<List<Game>> {
+        // Use the feed's live week only when querying near today; for historical windows, derive
+        // the anchor week from the window end so [anchor, previous] covers the full span.
+        val anchorWeek = if (abs((clock.now() - from).inWholeDays) <= NEAR_TODAY_DAYS) {
             currentWeek()
         } else {
-            SeasonCalendar.estimateWeek(dayEnd, SeasonCalendar.NflTimeZone)
+            SeasonCalendar.estimateWeek(until, SeasonCalendar.NflTimeZone)
         }
-        // A single NFL day never spans more than two schedule weeks (Thursday and Monday nights
+        // A 24-hour window never spans more than two schedule weeks (Thursday and Monday nights
         // belong to different ones), so looking at the anchor week and the previous one is enough.
         val candidateWeeks = listOfNotNull(anchorWeek, anchorWeek.previous()).distinct()
 
@@ -186,12 +179,12 @@ internal class DefaultGameRepository(
             }
             if (scheduleResults.all { it.isFailure }) {
                 throw scheduleResults.first().exceptionOrNull()
-                    ?: IllegalStateException("Failed to load schedules for $date")
+                    ?: IllegalStateException("Failed to load schedules for $from..$until")
             }
             val games = scheduleResults
                 .flatMap { it.getOrElse { emptyList() } }
                 .distinctBy { it.id }
-                .filter { it.kickoff >= dayStart && it.kickoff < dayEnd && it.isRateable }
+                .filter { it.kickoff >= from && it.kickoff < until && it.isRateable }
 
             val rated = mutableMapOf<String, RatedGame>()
             rateWeek(games) { rated[it.gameId] = it }

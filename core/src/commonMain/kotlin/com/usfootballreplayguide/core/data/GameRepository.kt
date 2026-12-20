@@ -24,8 +24,7 @@ import com.usfootballreplayguide.core.model.ActionScore
 import com.usfootballreplayguide.core.model.Game
 import com.usfootballreplayguide.core.model.GameInsights
 import com.usfootballreplayguide.core.model.SeasonWeek
-import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
+import kotlin.time.Instant
 
 /** Everything the UI and the background worker need from the data layer. */
 interface GameRepository : AutoCloseable {
@@ -52,8 +51,8 @@ interface GameRepository : AutoCloseable {
         onRated: suspend (RatedGame) -> Unit,
     )
 
-    /** Games that kicked off on [date] (local time), rated and sorted best-first. Backs the morning digest. */
-    suspend fun ratedGamesOn(date: LocalDate, timeZone: TimeZone): Result<List<Game>>
+    /** Games that kicked off in `[from, until)`, rated and sorted best-first. Backs the morning digest. */
+    suspend fun ratedGamesOn(from: Instant, until: Instant): Result<List<Game>>
 
     override fun close() = Unit
 }

@@ -25,6 +25,10 @@ import com.usfootballreplayguide.core.data.cache.InMemoryGameDataCache
 import com.usfootballreplayguide.core.data.remote.NflverseFeedApi
 import com.usfootballreplayguide.core.data.remote.NflverseFeedFixtures
 import com.usfootballreplayguide.core.data.remote.createFeedHttpClient
+import com.usfootballreplayguide.core.data.settings.ActionDigestMinimum
+import com.usfootballreplayguide.core.data.settings.InMemoryAppPreferences
+import com.usfootballreplayguide.core.data.settings.UserSettings
+import com.usfootballreplayguide.core.domain.MustWatchDigest
 import com.usfootballreplayguide.core.model.ActionSignal
 import com.usfootballreplayguide.core.model.SeasonPhase
 import com.usfootballreplayguide.core.model.SeasonWeek
@@ -57,7 +61,6 @@ import kotlin.time.Instant
 class DefaultGameRepositoryTest {
 
     private val week = SeasonWeek(2025, SeasonPhase.REGULAR, 3)
-    private val newYork = TimeZone.of("America/New_York")
 
     private class MutableClock(var current: Instant) : Clock {
         override fun now(): Instant = current
@@ -194,11 +197,14 @@ class DefaultGameRepositoryTest {
     }
 
     @Test
-    fun `collects the rated games of a given day`() = runTest {
+    fun `collects the rated games in a given window`() = runTest {
         val backend = Backend()
         val repository = repository(backend)
 
-        val games = repository.ratedGamesOn(LocalDate(2025, 9, 21), newYork).getOrThrow()
+        val games = repository.ratedGamesOn(
+            from = Instant.parse("2025-09-21T04:00:00Z"),
+            until = Instant.parse("2025-09-22T04:00:00Z"),
+        ).getOrThrow()
 
         assertEquals(1, games.size)
         val actionScore = assertNotNull(games.single().actionScore)
@@ -206,9 +212,35 @@ class DefaultGameRepositoryTest {
     }
 
     @Test
+    fun `morning digest in Paris includes a 00_20Z night game from the same morning`() = runTest {
+        val paris = TimeZone.of("Europe/Paris")
+        // Monday 08:00 CEST in Paris; SNF kicked off at 00:20Z (02:20 Monday in Paris).
+        val clock = MutableClock(Instant.parse("2025-09-22T06:00:00Z"))
+        val nightGameJson = NflverseFeedFixtures.week3Json
+            .replace("2025-09-21T20:05:00Z", "2025-09-22T00:20:00Z")
+        val repository = repository(Backend(weekBody = nightGameJson), clock = clock)
+
+        val digest = MustWatchDigest(
+            repository = repository,
+            preferences = InMemoryAppPreferences(
+                UserSettings(actionDigestMinimum = ActionDigestMinimum.HIGHLIGHTS),
+            ),
+            clock = clock,
+        ).forYesterday(paris).getOrThrow()
+
+        assertEquals(LocalDate(2025, 9, 22), digest.generatedOn)
+        assertEquals(LocalDate(2025, 9, 21), digest.date)
+        assertEquals(1, digest.allGamesPlayed)
+        assertEquals(listOf("2025_03_SF_SEA"), digest.games.map { it.gameId })
+    }
+
+    @Test
     fun `ratedGamesOn fails when every candidate week schedule fails`() = runTest {
         val backend = Backend().apply { offline = true }
-        val result = repository(backend).ratedGamesOn(LocalDate(2025, 9, 21), newYork)
+        val result = repository(backend).ratedGamesOn(
+            from = Instant.parse("2025-09-21T04:00:00Z"),
+            until = Instant.parse("2025-09-22T04:00:00Z"),
+        )
         assertTrue(result.isFailure)
     }
 
