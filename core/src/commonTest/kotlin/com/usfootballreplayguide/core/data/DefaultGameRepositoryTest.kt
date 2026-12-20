@@ -245,6 +245,36 @@ class DefaultGameRepositoryTest {
     }
 
     @Test
+    fun `ratedGamesOn fails instead of falling back to stale cache when network is down`() =
+        runTest {
+            val clock = MutableClock(Instant.parse("2025-09-21T21:00:00Z"))
+            val backend = Backend()
+            val repo = repository(backend, clock = clock)
+            // Populate cache while the week still has an upcoming game (2-minute live TTL).
+            repo.schedule(week).getOrThrow()
+
+            // Advance past the live TTL and go offline.
+            clock.current += 10.minutes
+            backend.offline = true
+
+            val result = repo.ratedGamesOn(
+                from = Instant.parse("2025-09-21T04:00:00Z"),
+                until = Instant.parse("2025-09-22T04:00:00Z"),
+            )
+            assertTrue(result.isFailure, "digest must fail rather than use stale cached schedules")
+        }
+
+    @Test
+    fun `ratedGamesOn fails when a final game in the window has no rating yet`() = runTest {
+        val backend = Backend(weekBody = NflverseFeedFixtures.week3FinalWithoutInsightsJson)
+        val result = repository(backend).ratedGamesOn(
+            from = Instant.parse("2025-09-21T04:00:00Z"),
+            until = Instant.parse("2025-09-22T04:00:00Z"),
+        )
+        assertTrue(result.isFailure, "digest must fail when a final game has no insights yet")
+    }
+
+    @Test
     fun `cachedGame restores a cached game with its cached rating`() = runTest {
         val backend = Backend()
         val repository = repository(backend)
