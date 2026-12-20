@@ -26,9 +26,13 @@ import com.usfootballreplayguide.core.model.ActionVerdict
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.minus
+import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Instant
 
 /**
  * Builds the "what was worth watching yesterday" list that the morning notification shows.
@@ -45,17 +49,35 @@ class MustWatchDigest(
     suspend fun forYesterday(
         timeZone: TimeZone = TimeZone.currentSystemDefault(),
     ): Result<Digest> {
-        val today = clock.now().toLocalDateTime(timeZone).date
+        val now = clock.now()
+        val today = now.toLocalDateTime(timeZone).date
         val yesterday = today.minus(1, DateTimeUnit.DAY)
-        return forDate(yesterday, timeZone).map { it.copy(generatedOn = today) }
+        return forWindow(
+            from = now - 24.hours,
+            until = now,
+            date = yesterday,
+            generatedOn = today,
+        )
     }
 
     suspend fun forDate(
         date: LocalDate,
         timeZone: TimeZone = TimeZone.currentSystemDefault(),
+    ): Result<Digest> = forWindow(
+        from = date.atStartOfDayIn(timeZone),
+        until = date.plus(1, DateTimeUnit.DAY).atStartOfDayIn(timeZone),
+        date = date,
+        generatedOn = date,
+    )
+
+    private suspend fun forWindow(
+        from: Instant,
+        until: Instant,
+        date: LocalDate,
+        generatedOn: LocalDate,
     ): Result<Digest> {
         val settings = preferences.current()
-        return repository.ratedGamesOn(date, timeZone).map { games ->
+        return repository.ratedGamesOn(from, until).map { games ->
             val picks = games
                 .filter { game ->
                     game.actionScore?.verdict?.let {
@@ -68,7 +90,7 @@ class MustWatchDigest(
                 }
             Digest(
                 date = date,
-                generatedOn = date,
+                generatedOn = generatedOn,
                 games = picks,
                 allGamesPlayed = games.size,
             )

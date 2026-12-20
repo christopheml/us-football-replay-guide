@@ -54,7 +54,8 @@ class MustWatchDigestTest {
         private val games: List<Game>,
         private val failure: Throwable? = null,
     ) : GameRepository {
-        var requestedDate: LocalDate? = null
+        var requestedFrom: Instant? = null
+        var requestedUntil: Instant? = null
         override suspend fun currentWeek() = SeasonWeek(2025, SeasonPhase.REGULAR, 3)
         override suspend fun schedule(week: SeasonWeek, refresh: Boolean) = Result.success(games)
         override suspend fun rating(game: Game, refresh: Boolean): Result<RatedGame> =
@@ -64,8 +65,9 @@ class MustWatchDigestTest {
             refresh: Boolean,
             onRated: suspend (RatedGame) -> Unit,
         ) = Unit
-        override suspend fun ratedGamesOn(date: LocalDate, timeZone: TimeZone): Result<List<Game>> {
-            requestedDate = date
+        override suspend fun ratedGamesOn(from: Instant, until: Instant): Result<List<Game>> {
+            requestedFrom = from
+            requestedUntil = until
             return failure?.let { Result.failure(it) }
                 ?: Result.success(games.sortedWith(actionGameComparator()))
         }
@@ -177,24 +179,27 @@ class MustWatchDigestTest {
     }
 
     @Test
-    fun `the morning digest looks at yesterday`() = runTest {
+    fun `the morning digest looks at the previous 24 hours`() = runTest {
         val repository = FakeRepository(games)
         val clock = object : Clock {
             override fun now(): Instant = Instant.parse("2025-09-22T12:30:00Z")
         }
 
-        MustWatchDigest(repository, InMemoryAppPreferences(), clock)
+        val digest = MustWatchDigest(repository, InMemoryAppPreferences(), clock)
             .forYesterday(timeZone)
             .getOrThrow()
 
-        assertEquals(LocalDate(2025, 9, 21), repository.requestedDate)
+        assertEquals(LocalDate(2025, 9, 22), digest.generatedOn)
+        assertEquals(LocalDate(2025, 9, 21), digest.date)
+        assertEquals(Instant.parse("2025-09-21T12:30:00Z"), repository.requestedFrom)
+        assertEquals(Instant.parse("2025-09-22T12:30:00Z"), repository.requestedUntil)
     }
 
     @Test
-    fun `forYesterday uses calendar days across DST fall-back`() = runTest {
+    fun `forYesterday uses calendar days for metadata across DST fall-back`() = runTest {
         val repository = FakeRepository(games)
         // Nov 2, 2025 is a 25-hour DST fall-back Sunday in America/New_York.
-        // At 23:30 EST (2025-11-03T04:30:00Z), subtracting 24h would still land on Nov 2.
+        // At 23:30 EST (2025-11-03T04:30:00Z), subtracting 24h still lands on Nov 2.
         val clock = object : Clock {
             override fun now(): Instant = Instant.parse("2025-11-03T04:30:00Z")
         }
@@ -204,7 +209,9 @@ class MustWatchDigestTest {
             .getOrThrow()
 
         assertEquals(LocalDate(2025, 11, 2), digest.generatedOn)
-        assertEquals(LocalDate(2025, 11, 1), repository.requestedDate)
+        assertEquals(LocalDate(2025, 11, 1), digest.date)
+        assertEquals(Instant.parse("2025-11-02T04:30:00Z"), repository.requestedFrom)
+        assertEquals(Instant.parse("2025-11-03T04:30:00Z"), repository.requestedUntil)
     }
 
     @Test

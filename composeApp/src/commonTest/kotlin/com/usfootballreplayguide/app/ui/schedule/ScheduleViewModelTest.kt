@@ -40,8 +40,6 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
-import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -114,7 +112,7 @@ class ScheduleViewModelTest {
             refresh: Boolean,
             onRated: suspend (RatedGame) -> Unit,
         ) = onRateWeek(games, refresh, onRated)
-        override suspend fun ratedGamesOn(date: LocalDate, timeZone: TimeZone): Result<List<Game>> =
+        override suspend fun ratedGamesOn(from: Instant, until: Instant): Result<List<Game>> =
             Result.success(emptyList())
     }
 
