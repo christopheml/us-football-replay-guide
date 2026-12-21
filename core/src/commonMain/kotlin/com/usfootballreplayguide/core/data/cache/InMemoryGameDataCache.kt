@@ -43,6 +43,18 @@ class InMemoryGameDataCache : GameDataCache {
         mutex.withLock { schedules[week] = CachedSchedule(games, fetchedAt) }
     }
 
+    override suspend fun putWeek(
+        week: SeasonWeek,
+        games: List<Game>,
+        ratings: Map<String, CachedRating>,
+        fetchedAt: Instant,
+    ) {
+        mutex.withLock {
+            schedules[week] = CachedSchedule(games, fetchedAt)
+            this.ratings.putAll(ratings)
+        }
+    }
+
     override suspend fun game(gameId: String): Game? = mutex.withLock {
         schedules.values.firstNotNullOfOrNull { cached ->
             cached.games.firstOrNull { it.id == gameId }

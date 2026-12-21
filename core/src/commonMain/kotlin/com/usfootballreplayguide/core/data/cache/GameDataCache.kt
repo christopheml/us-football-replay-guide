@@ -40,6 +40,13 @@ interface GameDataCache {
 
     suspend fun putSchedule(week: SeasonWeek, games: List<Game>, fetchedAt: Instant)
 
+    suspend fun putWeek(
+        week: SeasonWeek,
+        games: List<Game>,
+        ratings: Map<String, CachedRating>,
+        fetchedAt: Instant,
+    )
+
     suspend fun game(gameId: String): Game?
 
     suspend fun rating(gameId: String): CachedRating?

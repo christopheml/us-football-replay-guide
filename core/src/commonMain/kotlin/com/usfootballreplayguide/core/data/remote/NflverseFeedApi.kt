@@ -31,7 +31,6 @@ import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.engine.HttpClientEngineFactory
 import io.ktor.client.plugins.HttpRequestRetry
 import io.ktor.client.plugins.HttpTimeout
-import io.ktor.client.plugins.ResponseException
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.plugins.defaultRequest
 import io.ktor.client.request.get
@@ -40,7 +39,6 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.serialization.kotlinx.json.json
-import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.Json
 
 /**
@@ -113,11 +111,8 @@ private fun HttpClientConfig<*>.configureFeedClient() {
                         response.status.value in 500..599
                     )
         }
-        retryOnExceptionIf { request, cause ->
-            request.method == HttpMethod.Get &&
-                cause !is CancellationException &&
-                cause !is ResponseException
-        }
+        // Fail fast on network errors/timeouts so cached data renders instead of stalling on retries.
+        retryOnExceptionIf { _, _ -> false }
         exponentialDelay(
             base = 2.0,
             baseDelayMs = 500L,

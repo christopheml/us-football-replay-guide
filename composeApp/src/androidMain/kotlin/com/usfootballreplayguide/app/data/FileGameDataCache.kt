@@ -80,6 +80,28 @@ class FileGameDataCache(private val file: File) : GameDataCache {
         }
     }
 
+    override suspend fun putWeek(
+        week: SeasonWeek,
+        games: List<Game>,
+        ratings: Map<String, CachedRating>,
+        fetchedAt: Instant,
+    ) {
+        mutex.withLock {
+            val current = load()
+            save(
+                current.copy(
+                    schedules = current.schedules + (
+                        week.key() to CachedSchedule(
+                            games,
+                            fetchedAt,
+                        )
+                        ),
+                    ratings = current.ratings + ratings,
+                ),
+            )
+        }
+    }
+
     override suspend fun game(gameId: String): Game? = mutex.withLock {
         load().schedules.values.firstNotNullOfOrNull { cached ->
             cached.games.firstOrNull { it.id == gameId }
@@ -142,8 +164,9 @@ class FileGameDataCache(private val file: File) : GameDataCache {
     }
 
     private suspend fun save(updated: Snapshot) {
-        snapshot = updated
-        val encoded = json.encodeToString(Snapshot.serializer(), updated).encodeToByteArray()
+        val pruned = updated.pruneOlderSeasons()
+        snapshot = pruned
+        val encoded = json.encodeToString(Snapshot.serializer(), pruned).encodeToByteArray()
         withContext(NonCancellable + Dispatchers.IO) {
             suspendRunCatching {
                 val parent = file.parentFile ?: File(".")
@@ -173,6 +196,35 @@ class FileGameDataCache(private val file: File) : GameDataCache {
                 }
             }
         }
+    }
+
+    private fun Snapshot.pruneOlderSeasons(): Snapshot {
+        val latestSeason = schedules.keys
+            .mapNotNull { it.substringBefore('-').toIntOrNull() }
+            .maxOrNull() ?: return this
+        val keptSchedules = schedules.filterKeys { key ->
+            val year = key.substringBefore('-').toIntOrNull()
+            year == null || year >= latestSeason
+        }
+        if (keptSchedules.size == schedules.size) {
+            val keptRatings = ratings.filterKeys { !it.isFromOlderSeason(latestSeason) }
+            return if (keptRatings.size == ratings.size) this else copy(ratings = keptRatings)
+        }
+        val droppedGameIds = schedules
+            .filterKeys { it !in keptSchedules }
+            .values
+            .flatMap { cached -> cached.games.map { it.id } }
+            .toSet()
+        val keptRatings = ratings.filterKeys { gameId ->
+            gameId !in droppedGameIds && !gameId.isFromOlderSeason(latestSeason)
+        }
+        return Snapshot(schedules = keptSchedules, ratings = keptRatings)
+    }
+
+    private fun String.isFromOlderSeason(latestSeason: Int): Boolean {
+        if ('_' !in this) return false
+        val year = substringBefore('_').toIntOrNull() ?: return false
+        return year in 1900..3000 && year < latestSeason
     }
 
     private fun SeasonWeek.key(): String = "$year-${phase.name}-$number"

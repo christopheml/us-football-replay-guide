@@ -74,24 +74,31 @@ internal class DefaultGameRepository(
     }
 
     override suspend fun schedule(week: SeasonWeek, refresh: Boolean): Result<List<Game>> =
-        withContext(workDispatcher) {
-            val cached = cache.schedule(week)
-            val ratings = if (!refresh && cached != null) cache.allRatings() else null
-            if (!refresh && cached != null && ratings != null && cached.isFresh(ratings)) {
-                return@withContext Result.success(cached.games.withRatings(ratings))
-            }
-            val fetched = suspendRunCatching {
-                val (games, weekRatings) = fetchAndCacheWeek(week)
-                games.map { game ->
-                    val rated = weekRatings[game.id]
-                    if (rated != null) game.copy(actionScore = rated.actionScore) else game
-                }.withCachedRatings()
-            }
-            if (fetched.isSuccess) return@withContext fetched
-            // Stale data beats an empty screen; only fail when there is nothing to show.
-            val stale = cached?.games?.withCachedRatings()
-            if (stale != null) Result.success(stale) else fetched
+        loadSchedule(week, refresh = refresh, allowStaleFallback = true)
+
+    private suspend fun loadSchedule(
+        week: SeasonWeek,
+        refresh: Boolean,
+        allowStaleFallback: Boolean,
+    ): Result<List<Game>> = withContext(workDispatcher) {
+        val cached = cache.schedule(week)
+        val ratings = if (!refresh && cached != null) cache.allRatings() else null
+        if (!refresh && cached != null && ratings != null && cached.isFresh(ratings)) {
+            return@withContext Result.success(cached.games.withRatings(ratings))
         }
+        val fetched = suspendRunCatching {
+            val (games, weekRatings) = fetchAndCacheWeek(week)
+            games.map { game ->
+                val rated = weekRatings[game.id]
+                if (rated != null) game.copy(actionScore = rated.actionScore) else game
+            }.withCachedRatings()
+        }
+        if (fetched.isSuccess) return@withContext fetched
+        if (!allowStaleFallback) return@withContext fetched
+        // Stale data beats an empty screen; only fail when there is nothing to show.
+        val stale = cached?.games?.withCachedRatings()
+        if (stale != null) Result.success(stale) else fetched
+    }
 
     override suspend fun cachedGame(gameId: String): Game? = withContext(workDispatcher) {
         val game = cache.game(gameId) ?: return@withContext null
@@ -175,10 +182,12 @@ internal class DefaultGameRepository(
 
         return suspendRunCatching {
             val scheduleResults = coroutineScope {
-                candidateWeeks.map { candidate -> async { schedule(candidate) } }.awaitAll()
+                candidateWeeks.map { candidate ->
+                    async { loadSchedule(candidate, refresh = false, allowStaleFallback = false) }
+                }.awaitAll()
             }
-            if (scheduleResults.all { it.isFailure }) {
-                throw scheduleResults.first().exceptionOrNull()
+            scheduleResults.firstOrNull { it.isFailure }?.let { failed ->
+                throw failed.exceptionOrNull()
                     ?: IllegalStateException("Failed to load schedules for $from..$until")
             }
             val games = scheduleResults
@@ -188,14 +197,19 @@ internal class DefaultGameRepository(
 
             val rated = mutableMapOf<String, RatedGame>()
             rateWeek(games) { rated[it.gameId] = it }
-            games.map { game ->
+            val ratedGames = games.map { game ->
                 val entry = rated[game.id]
                 if (entry != null) {
                     game.copy(actionScore = entry.actionScore)
                 } else {
                     game
                 }
-            }.sortedWith(actionGameComparator())
+            }
+            val unrated = ratedGames.firstOrNull { it.actionScore == null }
+            if (unrated != null) {
+                throw IllegalStateException("Game ${unrated.id} is final but has no rating yet")
+            }
+            ratedGames.sortedWith(actionGameComparator())
         }
     }
 
@@ -209,19 +223,19 @@ internal class DefaultGameRepository(
         val ordered = feed.games.sortedBy { it.game.kickoff }
         val games = ordered.map { it.game.copy(actionScore = null) }
         val ratedById = mutableMapOf<String, RatedGame>()
+        val cachedRatings = mutableMapOf<String, CachedRating>()
 
         for (entry in ordered) {
             val insights = entry.insights ?: continue
             val actionScore = actionCalculator.score(insights)
-            cache.putRating(
-                gameId = entry.game.id,
+            cachedRatings[entry.game.id] = CachedRating(
                 actionScore = actionScore,
                 insights = insights,
                 fetchedAt = now,
             )
             ratedById[entry.game.id] = RatedGame(entry.game.id, actionScore, insights)
         }
-        cache.putSchedule(week, games, now)
+        cache.putWeek(week, games, cachedRatings, now)
         return games to ratedById
     }
 
