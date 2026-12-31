@@ -8,17 +8,21 @@ on:
         required: false
         type: string
   schedule:
-    # Daily baseline refresh (official NFL stat corrections, flex scheduling, schedule releases).
-    - cron: "0 9 * * *"
-    # Sunday afternoon/evening games (UTC) during the NFL season (Sep–Feb).
-    - cron: "0,30 20-23 * 1-2,9-12 0"
-    # Sunday Night Football & Monday European morning (UTC).
-    - cron: "0,30 0-8 * 1-2,9-12 1"
-    # Monday Night Football (Tue UTC) and Thursday Night Football (Fri UTC) endings + morning.
-    - cron: "0,30 3-8 * 1-2,9-12 2,5"
-    # Late-season & playoff Saturday windows (Dec–Jan UTC).
-    - cron: "0,30 20-23 * 1,12 6"
-    - cron: "0,30 0-8 * 1,12 0"
+    # Daily baseline: after nflverse 09:00Z (EDT) / 10:00Z (EST) daily rebuild & stat corrections.
+    - cron: "17 10 * * *"
+    # Sunday early window (1pm ET): after nflverse 21:00Z (EDT) / 22:00Z (EST).
+    - cron: "17 21,22 * 1-2,9-12 0"
+    # Sunday late window (4:25pm ET): after nflverse 00:00Z (EDT) / 01:00Z (EST).
+    - cron: "17 0,1 * 1-2,9-12 1"
+    # Night games (SNF Mon, MNF Tue, TNF Fri): after nflverse 04:30Z (EDT) / 05:30Z (EST),
+    # plus a safety net before the 8:00 CET morning digest.
+    - cron: "47 4,5 * 1-2,9-12 1,2,5"
+    - cron: "23 6 * 1-2,9-12 1,2,5"
+    # Late-season & playoff Saturday games (Dec–Jan, EST): afternoon + overnight (Sun UTC).
+    - cron: "17 22 * 1,12 6"
+    - cron: "17 1 * 1,12 0"
+    - cron: "47 5 * 1,12 0"
+    - cron: "23 6 * 1,12 0"
 
 permissions:
   contents: read
