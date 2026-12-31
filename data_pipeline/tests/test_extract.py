@@ -422,7 +422,6 @@ class ExtractTests(unittest.TestCase):
             home_score=12,
             away_score=10,
             went_to_overtime=False,
-            is_postseason=False,
             pbp_rows=pbp,
             player_stat_rows=player_stats,
         )
@@ -479,7 +478,6 @@ class ExtractTests(unittest.TestCase):
             home_score=21,
             away_score=14,
             went_to_overtime=False,
-            is_postseason=False,
             pbp_rows=pbp,
             player_stat_rows=[],
         )

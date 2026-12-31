@@ -71,7 +71,7 @@ class GameDetailViewModelTest {
         kickoff = Instant.parse("2025-10-05T17:00:00Z"),
         home = Team("h$id", "SEA", "Seattle Seahawks", "Seahawks"),
         away = Team("a$id", "SF", "San Francisco 49ers", "49ers"),
-        status = GameStatus(state = GameState.FINAL, period = 4),
+        status = GameStatus(state = GameState.FINAL),
     )
 
     private fun stubRating(gameId: String) = RatedGame(

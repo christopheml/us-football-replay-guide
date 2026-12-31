@@ -66,7 +66,6 @@ data class GameInsights(
     val sacks: Int? = null,
     val bestPasserRating: Double? = null,
     val standoutPerformances: List<StandoutPerformance> = emptyList(),
-    val isPostseason: Boolean = false,
     /** Accepted penalties per team (e.g. `[7, 10]`). */
     val teamPenalties: List<Int>? = null,
     /** Punts per team (e.g. `[4, 5]`). */

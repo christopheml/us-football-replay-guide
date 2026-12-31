@@ -166,25 +166,6 @@ class SettingsAndModelTest {
     }
 
     @Test
-    fun `Team parses valid records and rejects malformed or hyphen-less strings`() {
-        fun team(record: String?) = Team("1", "SEA", "Seattle", "Seahawks", record = record)
-
-        assertEquals(3, team("3-1").wins)
-        assertEquals(1, team("3-1").losses)
-
-        assertEquals(10, team("10-6-1").wins)
-        assertEquals(6, team("10-6-1").losses)
-
-        assertEquals(4, team(" 4 - 2 ").wins)
-        assertEquals(2, team(" 4 - 2 ").losses)
-
-        for (bad in listOf(null, "", "3", "3-", "-2", "W-L", "3-abc")) {
-            assertNull(team(bad).wins, "expected null wins for '$bad'")
-            assertNull(team(bad).losses, "expected null losses for '$bad'")
-        }
-    }
-
-    @Test
     fun `Game effectiveState transitions from scheduled to in-progress then final after 4 hours`() {
         val kickoff = Instant.parse("2025-09-21T17:00:00Z")
         fun stubGame(state: GameState) = Game(

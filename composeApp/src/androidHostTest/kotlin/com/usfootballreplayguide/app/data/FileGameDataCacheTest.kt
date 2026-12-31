@@ -59,7 +59,7 @@ class FileGameDataCacheTest {
         kickoff = Instant.parse("2025-09-21T20:05:00Z"),
         home = Team("26", "SEA", "Seattle Seahawks", "Seahawks", record = "2-1"),
         away = Team("25", "SF", "San Francisco 49ers", "49ers", record = "1-2"),
-        status = GameStatus(GameState.FINAL, period = 4),
+        status = GameStatus(GameState.FINAL),
         result = GameResult(24, 17, "26"),
     )
 

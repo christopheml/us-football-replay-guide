@@ -76,7 +76,7 @@ class ScheduleViewModelTest {
         kickoff = Instant.parse("2025-09-21T17:00:00Z"),
         home = Team("h$id", "SEA", "Seattle Seahawks", "Seahawks"),
         away = Team("a$id", "SF", "San Francisco 49ers", "49ers"),
-        status = GameStatus(state = state, period = if (state == GameState.FINAL) 4 else 0),
+        status = GameStatus(state = state),
         actionScore = score,
     )
 

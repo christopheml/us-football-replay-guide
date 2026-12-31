@@ -168,11 +168,7 @@ def build_season_feed(
         )
 
         if is_final:
-            status = {
-                "state": "FINAL",
-                "period": max(5, max_qtr) if went_to_overtime else 4,
-                "wentToOvertime": went_to_overtime,
-            }
+            status = {"state": "FINAL", "wentToOvertime": went_to_overtime}
             winner_id = (
                 home_abbr if home_score > away_score
                 else (away_abbr if away_score > home_score else None)
@@ -183,10 +179,10 @@ def build_season_feed(
                 "winnerTeamId": winner_id,
             }
         elif kickoff_utc <= now < kickoff_utc + IN_PROGRESS_WINDOW:
-            status = {"state": "IN_PROGRESS", "period": 0, "wentToOvertime": False}
+            status = {"state": "IN_PROGRESS", "wentToOvertime": False}
             result = None
         else:
-            status = {"state": "SCHEDULED", "period": 0, "wentToOvertime": False}
+            status = {"state": "SCHEDULED", "wentToOvertime": False}
             result = None
 
         home_meta = teams_by_abbr.get(home_abbr, {})
@@ -226,7 +222,6 @@ def build_season_feed(
                 home_score=home_score,
                 away_score=away_score,
                 went_to_overtime=went_to_overtime,
-                is_postseason=week["phase"] == "POSTSEASON",
                 pbp_rows=game_pbp,
                 player_stat_rows=game_player_rows,
             )
@@ -276,7 +271,6 @@ def extract_game_insights(
     home_score: int,
     away_score: int,
     went_to_overtime: bool,
-    is_postseason: bool,
     pbp_rows: list[dict[str, Any]],
     player_stat_rows: list[dict[str, Any]] = (),
 ) -> dict[str, Any]:
@@ -397,7 +391,6 @@ def extract_game_insights(
         "turnovers": turnovers,
         "sacks": sacks,
         "standoutPerformances": standouts,
-        "isPostseason": is_postseason,
         "teamPenalties": [home_penalties, away_penalties],
         "teamPunts": [home_punts, away_punts],
         "passesDefended": passes_defended,

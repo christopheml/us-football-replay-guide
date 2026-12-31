@@ -66,7 +66,7 @@ class FormattingTest {
         )
 
         val inProgress =
-            stubGame(GameStatus(state = GameState.IN_PROGRESS, period = 5, wentToOvertime = true))
+            stubGame(GameStatus(state = GameState.IN_PROGRESS, wentToOvertime = true))
         assertEquals(
             "En cours",
             Formatting.statusLabel(inProgress, revealed = false, utc, now = afterKickoff),
@@ -77,7 +77,7 @@ class FormattingTest {
         )
 
         val finalOt = stubGame(
-            GameStatus(state = GameState.FINAL, period = 5, wentToOvertime = true),
+            GameStatus(state = GameState.FINAL, wentToOvertime = true),
         )
         assertEquals(
             "Terminé",
@@ -88,7 +88,7 @@ class FormattingTest {
             Formatting.statusLabel(finalOt, revealed = true, utc, now = afterFourHours),
         )
 
-        val finalReg = stubGame(GameStatus(state = GameState.FINAL, period = 4))
+        val finalReg = stubGame(GameStatus(state = GameState.FINAL))
         assertEquals(
             "Terminé",
             Formatting.statusLabel(finalReg, revealed = true, utc, now = afterFourHours),

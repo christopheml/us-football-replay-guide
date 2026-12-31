@@ -71,7 +71,6 @@ internal object NflverseFeedFixtures {
             },
             "status": {
               "state": "FINAL",
-              "period": 4,
               "wentToOvertime": false
             },
             "venue": "Lumen Field",
@@ -105,7 +104,6 @@ internal object NflverseFeedFixtures {
                 "rating": 0.72
               }
             ],
-            "isPostseason": false,
             "teamPenalties": [5, 4],
             "teamPunts": [3, 4],
             "passesDefended": 8,
@@ -141,7 +139,6 @@ internal object NflverseFeedFixtures {
             },
             "status": {
               "state": "SCHEDULED",
-              "period": 0,
               "wentToOvertime": false
             },
             "venue": "Highmark Stadium"
@@ -174,7 +171,7 @@ internal object NflverseFeedFixtures {
               "displayName": "San Francisco 49ers",
               "shortName": "49ers"
             },
-            "status": { "state": "FINAL", "period": 4, "wentToOvertime": false },
+            "status": { "state": "FINAL", "wentToOvertime": false },
             "result": { "homeScore": 24, "awayScore": 21, "winnerTeamId": "SEA" }
           }
         }

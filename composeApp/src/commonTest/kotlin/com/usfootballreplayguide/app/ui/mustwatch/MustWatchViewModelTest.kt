@@ -73,7 +73,7 @@ class MustWatchViewModelTest {
         kickoff = Instant.parse(kickoff),
         home = Team("h$id", "SEA", "Seattle Seahawks", "Seahawks"),
         away = Team("a$id", "SF", "San Francisco 49ers", "49ers"),
-        status = GameStatus(state = state, period = if (state == GameState.FINAL) 4 else 0),
+        status = GameStatus(state = state),
     )
 
     private class FakeRepository(

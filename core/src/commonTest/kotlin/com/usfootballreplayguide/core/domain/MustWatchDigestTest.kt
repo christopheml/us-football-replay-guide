@@ -92,7 +92,7 @@ class MustWatchDigestTest {
             shortName = away,
             record = "1-2",
         ),
-        status = GameStatus(state = GameState.FINAL, period = 4),
+        status = GameStatus(state = GameState.FINAL),
         result = GameResult(homeScore = 31, awayScore = 28, winnerTeamId = "h$id"),
         actionScore = actionVerdict?.let {
             ActionScore(

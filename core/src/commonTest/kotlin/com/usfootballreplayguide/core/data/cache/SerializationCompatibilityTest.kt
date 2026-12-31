@@ -104,7 +104,7 @@ class SerializationCompatibilityTest {
                         shortName = "49ers",
                         record = "1-2",
                     ),
-                    status = GameStatus(state = GameState.FINAL, period = 4),
+                    status = GameStatus(state = GameState.FINAL),
                     result = GameResult(homeScore = 24, awayScore = 17, winnerTeamId = "26"),
                     actionScore = actionScore,
                 ),
