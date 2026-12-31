@@ -28,7 +28,6 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
-import kotlin.time.Instant
 
 /**
  * Builds the "what was worth watching yesterday" list that the morning notification shows.
@@ -46,34 +45,15 @@ class MustWatchDigest(
         timeZone: TimeZone = TimeZone.currentSystemDefault(),
     ): Result<Digest> {
         val now = clock.now()
-        val today = now.toLocalDateTime(timeZone).date
-        return forWindow(
-            from = now - 24.hours,
-            until = now,
-            generatedOn = today,
-        )
-    }
-
-    private suspend fun forWindow(
-        from: Instant,
-        until: Instant,
-        generatedOn: LocalDate,
-    ): Result<Digest> {
-        val settings = preferences.current()
-        return repository.ratedGamesOn(from, until).map { games ->
-            val picks = games
-                .filter { game ->
-                    game.actionScore?.verdict?.let {
-                        settings.actionDigestMinimum.matches(it)
-                    } == true
-                }
-                .mapNotNull { game ->
-                    val verdict = game.actionScore?.verdict ?: return@mapNotNull null
-                    Entry(matchup = game.matchup, verdict = verdict)
-                }
+        val minimum = preferences.current().actionDigestMinimum
+        return repository.ratedGamesOn(from = now - 24.hours, until = now).map { games ->
             Digest(
-                generatedOn = generatedOn,
-                games = picks,
+                generatedOn = now.toLocalDateTime(timeZone).date,
+                games = games.mapNotNull { game ->
+                    game.actionScore?.verdict
+                        ?.takeIf(minimum::matches)
+                        ?.let { Entry(matchup = game.matchup, verdict = it) }
+                },
                 allGamesPlayed = games.size,
             )
         }
