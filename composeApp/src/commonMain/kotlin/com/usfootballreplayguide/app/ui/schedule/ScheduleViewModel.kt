@@ -61,17 +61,7 @@ class ScheduleViewModel(
                 _state.update { it.copy(settings = settings) }
             }
         }
-        loadJob = viewModelScope.launch {
-            val current = repository.currentWeek()
-            _state.update {
-                it.copy(
-                    weeks = SeasonCalendar.weeksOf(current.year),
-                    currentWeek = current,
-                    selectedWeek = current,
-                )
-            }
-            load(current, refresh = false)
-        }
+        sync()
     }
 
     fun selectWeek(week: SeasonWeek) {
@@ -102,16 +92,10 @@ class ScheduleViewModel(
         if (loadJob?.isActive == true) return
         loadJob = viewModelScope.launch {
             val current = repository.currentWeek()
-            val existingSelected = _state.value.selectedWeek
-            val targetWeek = existingSelected ?: current
-            _state.update { state ->
-                val weeks = if (state.weeks.isEmpty() || state.currentWeek?.year != current.year) {
-                    SeasonCalendar.weeksOf(current.year)
-                } else {
-                    state.weeks
-                }
-                state.copy(
-                    weeks = weeks,
+            val targetWeek = _state.value.selectedWeek ?: current
+            _state.update {
+                it.copy(
+                    weeks = SeasonCalendar.weeksOf(current.year),
                     currentWeek = current,
                     selectedWeek = targetWeek,
                 )
