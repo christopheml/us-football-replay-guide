@@ -568,6 +568,39 @@ class ExtractTests(unittest.TestCase):
             self.assertEqual(index_payload, loaded)
             self.assertTrue((out / "data" / "2025" / "POST-5.json").exists())
 
+    def test_current_week_switches_on_the_next_week_opener_in_eastern_time(self) -> None:
+        def game(game_id: str, week: int, gameday: str) -> dict[str, object]:
+            return {
+                "game_id": game_id,
+                "season": 2025,
+                "game_type": "REG",
+                "week": week,
+                "gameday": gameday,
+                "gametime": "20:15",
+                "away_team": "SF",
+                "home_team": "SEA",
+            }
+
+        schedules = [
+            game("2025_05_SF_SEA", 5, "2025-10-02"),
+            game("2025_05_KC_LA", 5, "2025-10-06"),
+            game("2025_06_SF_SEA", 6, "2025-10-09"),
+        ]
+
+        def current_week(now: datetime) -> dict[str, object]:
+            index_payload, _ = build_season_feed(
+                season=2025, schedule_rows=schedules, team_rows=TEAMS, now_utc=now
+            )
+            return index_payload["currentWeek"]
+
+        week5 = {"year": 2025, "phase": "REGULAR", "number": 5}
+        week6 = {"year": 2025, "phase": "REGULAR", "number": 6}
+        # Tuesday after Monday night: last week's games stay protected as the current week.
+        self.assertEqual(week5, current_week(datetime(2025, 10, 7, 12, 0, tzinfo=timezone.utc)))
+        # 02:00Z Thursday is still Wednesday evening in New York.
+        self.assertEqual(week5, current_week(datetime(2025, 10, 9, 2, 0, tzinfo=timezone.utc)))
+        self.assertEqual(week6, current_week(datetime(2025, 10, 9, 15, 0, tzinfo=timezone.utc)))
+
 
 if __name__ == "__main__":
     unittest.main()
