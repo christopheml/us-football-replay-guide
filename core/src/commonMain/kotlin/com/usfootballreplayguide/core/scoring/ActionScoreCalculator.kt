@@ -57,7 +57,6 @@ data class ActionScoreConfig(
     val twoStarsThreshold: Double = 77.0,
     val threeStarsThreshold: Double = 85.0,
     val highlightsThreshold: Double = 50.0,
-    val blowoutHighlightsPositiveFloor: Double = 75.0,
 ) {
     companion object {
         val Default = ActionScoreConfig()
@@ -177,16 +176,9 @@ class ActionScoreCalculator(private val config: ActionScoreConfig = ActionScoreC
         val blowout = isBlowout(insights)
         val rawVerdict = when {
             value >= config.threeStarsThreshold -> ActionVerdict.WATCH_THREE_STARS
-
             value >= config.twoStarsThreshold -> ActionVerdict.WATCH_TWO_STARS
-
             value >= config.condensedThreshold -> ActionVerdict.WATCH_ONE_STAR
-
             value >= config.highlightsThreshold -> ActionVerdict.HIGHLIGHTS_ONLY
-
-            blowout && netBeforeSuspense >= config.blowoutHighlightsPositiveFloor ->
-                ActionVerdict.HIGHLIGHTS_ONLY
-
             else -> ActionVerdict.SKIP
         }
         val cappedByBlowout = blowout && rawVerdict.isFullWatch

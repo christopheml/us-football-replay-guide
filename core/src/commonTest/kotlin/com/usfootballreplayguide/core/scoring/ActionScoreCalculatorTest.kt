@@ -311,9 +311,6 @@ class ActionScoreCalculatorTest {
         val blowoutScore = calculator.score(sloppyBlowout)
         val closeScore = calculator.score(sloppyClose)
 
-        assertTrue(
-            blowoutScore.positivePoints >= ActionScoreConfig.Default.blowoutHighlightsPositiveFloor,
-        )
         assertTrue(blowoutScore.netBeforeSuspense < ActionScoreConfig.Default.highlightsThreshold)
         assertEquals(ActionVerdict.SKIP, blowoutScore.verdict)
         assertTrue(blowoutScore.verdict.priority >= closeScore.verdict.priority)
