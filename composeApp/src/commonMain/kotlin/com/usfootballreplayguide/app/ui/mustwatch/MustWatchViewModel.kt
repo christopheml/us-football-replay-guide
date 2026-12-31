@@ -93,7 +93,7 @@ class MustWatchViewModel(
 
             val results = weeks.map { repository.schedule(it, refresh) }
             if (results.all { it.isFailure }) {
-                if (!silent || _state.value.games.isEmpty()) {
+                if (!silent) {
                     _state.update { it.copy(loading = false, failed = true) }
                 }
                 return@launch

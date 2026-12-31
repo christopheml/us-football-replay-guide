@@ -114,7 +114,7 @@ class ScheduleViewModel(
                 _state.update { it.copy(games = games, loading = false, failed = false) }
             },
             onFailure = {
-                if (!silent || _state.value.games.isEmpty()) {
+                if (!silent) {
                     _state.update { it.copy(loading = false, failed = true) }
                 }
             },
