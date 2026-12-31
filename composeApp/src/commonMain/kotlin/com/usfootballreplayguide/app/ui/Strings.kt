@@ -67,8 +67,13 @@ object Strings {
     const val settingsActionThresholdSubtitle =
         "Verdict minimum pour qu'un match apparaisse dans la notification."
     const val settingsDataSourceTitle = "Source des données"
-    const val settingsDataSourceSubtitle =
-        "Données NFL issues de nflverse (licence CC-BY 4.0), mises à jour automatiquement."
+    const val settingsDataSourcePrefix = "Données NFL issues de "
+    const val settingsDataSourceLinkLabel = "nflverse"
+    const val settingsDataSourceLinkUrl = "https://nflverse.nflverse.com/"
+    const val settingsDataSourceSuffix = " (licence CC-BY 4.0)."
+    const val settingsDataLastDownloadedLabel = "Dernier téléchargement"
+    const val settingsDataLastGeneratedLabel = "Dernière génération"
+    const val settingsDataTimestampUnavailable = "—"
 
     const val actionBreakdownTitle = "Détail du scoring"
     const val actionPositivesTitle = "Actions positives"

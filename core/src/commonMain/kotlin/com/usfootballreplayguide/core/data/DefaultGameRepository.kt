@@ -22,6 +22,7 @@ package com.usfootballreplayguide.core.data
 
 import com.usfootballreplayguide.core.data.cache.CachedRating
 import com.usfootballreplayguide.core.data.cache.CachedSchedule
+import com.usfootballreplayguide.core.data.cache.FeedMetadata
 import com.usfootballreplayguide.core.data.cache.GameDataCache
 import com.usfootballreplayguide.core.data.remote.NflverseFeedApi
 import com.usfootballreplayguide.core.domain.SeasonCalendar
@@ -67,9 +68,11 @@ internal class DefaultGameRepository(
         }
         suspendRunCatching {
             val manifest = api.index()
+            val fetchedAt = clock.now()
+            recordFeedMetadata(fetchedAt, manifest.generatedAt)
             val week = manifest.currentWeek ?: error("no currentWeek in feed manifest")
             require(week.year > 0 && week.number > 0) { "invalid currentWeek $week" }
-            week.also { cachedCurrentWeek = it to clock.now() }
+            week.also { cachedCurrentWeek = it to fetchedAt }
         }.getOrElse { SeasonCalendar.estimateWeek(clock.now(), SeasonCalendar.NflTimeZone) }
     }
 
@@ -213,7 +216,23 @@ internal class DefaultGameRepository(
         }
     }
 
+    override suspend fun feedMetadata(): FeedMetadata? =
+        withContext(workDispatcher) { cache.feedMetadata() }
+
     override fun close() = api.close()
+
+    private suspend fun recordFeedMetadata(fetchedAt: Instant, rawGeneratedAt: String?) {
+        val parsedGeneratedAt = rawGeneratedAt?.let { raw ->
+            runCatching { Instant.parse(raw) }.getOrNull()
+        }
+        val existing = cache.feedMetadata()
+        cache.putFeedMetadata(
+            FeedMetadata(
+                fetchedAt = fetchedAt,
+                generatedAt = parsedGeneratedAt ?: existing?.generatedAt,
+            ),
+        )
+    }
 
     private suspend fun fetchAndCacheWeek(
         week: SeasonWeek,
@@ -236,6 +255,7 @@ internal class DefaultGameRepository(
             ratedById[entry.game.id] = RatedGame(entry.game.id, actionScore, insights)
         }
         cache.putWeek(week, games, cachedRatings, now)
+        recordFeedMetadata(now, feed.generatedAt)
         return games to ratedById
     }
 

@@ -53,6 +53,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import com.usfootballreplayguide.app.platform.RequestDigestPermission
 import com.usfootballreplayguide.app.ui.AppIcons
@@ -105,15 +111,16 @@ fun SettingsScreen(
                 )
 
                 if (settings.digestEnabled) {
-                    var draftHour by remember(settings.digestHour) {
-                        mutableFloatStateOf(settings.digestHour.toFloat())
+                    val clampedHour = settings.digestHour.coerceIn(MIN_DIGEST_HOUR, MAX_DIGEST_HOUR)
+                    var draftHour by remember(clampedHour) {
+                        mutableFloatStateOf(clampedHour.toFloat())
                     }
                     LabelledSlider(
                         title = Strings.settingsDigestHour,
                         value = Formatting.hourLabel(draftHour.roundToInt()),
                         position = draftHour,
-                        range = 5f..12f,
-                        steps = 6,
+                        range = MIN_DIGEST_HOUR.toFloat()..MAX_DIGEST_HOUR.toFloat(),
+                        steps = MAX_DIGEST_HOUR - MIN_DIGEST_HOUR - 1,
                         onChange = { draftHour = it },
                         onChangeFinished = { viewModel.setDigestHour(draftHour.roundToInt()) },
                     )
@@ -153,13 +160,72 @@ fun SettingsScreen(
                     text = Strings.settingsDataSourceTitle,
                     style = MaterialTheme.typography.titleMedium,
                 )
+                val linkColor = MaterialTheme.colorScheme.primary
+                val sourceDescription = remember(linkColor) {
+                    buildAnnotatedString {
+                        append(Strings.settingsDataSourcePrefix)
+                        withLink(
+                            LinkAnnotation.Url(
+                                url = Strings.settingsDataSourceLinkUrl,
+                                styles = TextLinkStyles(
+                                    style = SpanStyle(
+                                        color = linkColor,
+                                        textDecoration = TextDecoration.Underline,
+                                    ),
+                                ),
+                            ),
+                        ) {
+                            append(Strings.settingsDataSourceLinkLabel)
+                        }
+                        append(Strings.settingsDataSourceSuffix)
+                    }
+                }
                 Text(
-                    text = Strings.settingsDataSourceSubtitle,
+                    text = sourceDescription,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                MetadataRow(
+                    label = Strings.settingsDataLastDownloadedLabel,
+                    value = uiState.feedMetadata?.fetchedAt?.let { Formatting.dayAndTime(it) }
+                        ?: Strings.settingsDataTimestampUnavailable,
+                )
+                MetadataRow(
+                    label = Strings.settingsDataLastGeneratedLabel,
+                    value = uiState.feedMetadata?.generatedAt?.let { Formatting.dayAndTime(it) }
+                        ?: Strings.settingsDataTimestampUnavailable,
+                )
             }
         }
+    }
+}
+
+/**
+ * Earliest and latest local hours selectable for the morning digest.
+ *
+ * Night games (TNF/SNF/MNF/Saturday) are published by nflverse at 06:33 Paris time and deployed
+ * around 06:47–07:25; starting at 08:00 keeps the digest reliable after the overnight batch.
+ */
+internal const val MIN_DIGEST_HOUR = 8
+internal const val MAX_DIGEST_HOUR = 12
+
+@Composable
+private fun MetadataRow(label: String, value: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
     }
 }
 

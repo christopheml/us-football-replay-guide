@@ -53,6 +53,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
@@ -517,5 +518,28 @@ class DefaultGameRepositoryTest {
             assertTrue(it.schedule(week).isFailure)
             assertEquals(1, attempts)
         }
+    }
+
+    @Test
+    fun `records feed download and generation timestamps in metadata`() = runTest {
+        val clock = MutableClock(Instant.parse("2025-09-22T06:15:00Z"))
+        val cache = InMemoryGameDataCache()
+        val backend = Backend()
+        val repo = repository(backend, cache = cache, clock = clock)
+
+        assertNull(repo.feedMetadata())
+
+        repo.currentWeek()
+        val afterIndex = repo.feedMetadata()
+        assertNotNull(afterIndex)
+        assertEquals(Instant.parse("2025-09-22T06:15:00Z"), afterIndex.fetchedAt)
+        assertEquals(Instant.parse("2025-09-22T05:00:00Z"), afterIndex.generatedAt)
+
+        clock.current = Instant.parse("2025-09-22T06:20:00Z")
+        repo.schedule(week).getOrThrow()
+        val afterWeek = repo.feedMetadata()
+        assertNotNull(afterWeek)
+        assertEquals(Instant.parse("2025-09-22T06:20:00Z"), afterWeek.fetchedAt)
+        assertEquals(Instant.parse("2025-09-22T05:00:00Z"), afterWeek.generatedAt)
     }
 }

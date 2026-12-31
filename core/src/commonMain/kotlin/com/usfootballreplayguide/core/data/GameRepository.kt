@@ -20,6 +20,7 @@
 
 package com.usfootballreplayguide.core.data
 
+import com.usfootballreplayguide.core.data.cache.FeedMetadata
 import com.usfootballreplayguide.core.model.ActionScore
 import com.usfootballreplayguide.core.model.Game
 import com.usfootballreplayguide.core.model.GameInsights
@@ -53,6 +54,9 @@ interface GameRepository : AutoCloseable {
 
     /** Games that kicked off in `[from, until)`, rated and sorted best-first. Backs the morning digest. */
     suspend fun ratedGamesOn(from: Instant, until: Instant): Result<List<Game>>
+
+    /** Timestamps of the last feed download and the feed's own generation, if cached. */
+    suspend fun feedMetadata(): FeedMetadata? = null
 
     override fun close() = Unit
 }
