@@ -172,10 +172,8 @@ private fun Header(game: Game, revealed: Boolean) {
             modifier = Modifier.padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            // As on the list, the season record is part of what a reveal unlocks.
-            val showRecord = revealed || !game.status.isFinal
-            TeamLine(game.away, game.result?.awayScore, game.status.isFinal, revealed, showRecord)
-            TeamLine(game.home, game.result?.homeScore, game.status.isFinal, revealed, showRecord)
+            TeamLine(game.away, game.result?.awayScore, game.status.isFinal, revealed)
+            TeamLine(game.home, game.result?.homeScore, game.status.isFinal, revealed)
             Text(
                 text = Formatting.dayAndTime(game.kickoff) + " · " +
                     Formatting.statusLabel(game, revealed = revealed),
@@ -187,18 +185,13 @@ private fun Header(game: Game, revealed: Boolean) {
 }
 
 @Composable
-private fun TeamLine(
-    team: Team,
-    score: Int?,
-    isFinal: Boolean,
-    revealed: Boolean,
-    showRecord: Boolean,
-) {
+private fun TeamLine(team: Team, score: Int?, isFinal: Boolean, revealed: Boolean) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         TeamCrest(team, size = 60.dp)
         Column(modifier = Modifier.weight(1f).padding(start = 14.dp)) {
             Text(team.displayName, style = MaterialTheme.typography.titleMedium)
-            team.record?.takeIf { showRecord }?.let {
+            // The feed's record includes every result so far, even on upcoming games.
+            team.record?.takeIf { revealed }?.let {
                 Text(
                     text = it,
                     style = MaterialTheme.typography.bodySmall,

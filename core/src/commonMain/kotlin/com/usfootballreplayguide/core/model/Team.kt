@@ -26,7 +26,8 @@ import kotlinx.serialization.Serializable
  * A franchise as returned by the schedule endpoint.
  *
  * [record] carries the team's season record from the feed, which updates once a game goes final,
- * so UI layers must hide [record] on finished games until the user reveals them.
+ * so UI layers must hide [record] until the user reveals the game: on upcoming games it already
+ * includes the results of the weeks before.
  */
 @Serializable
 data class Team(
