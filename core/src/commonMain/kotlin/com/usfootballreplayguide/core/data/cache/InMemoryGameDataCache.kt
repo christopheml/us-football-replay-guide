@@ -43,10 +43,12 @@ class InMemoryGameDataCache : GameDataCache {
         games: List<Game>,
         ratings: Map<String, CachedRating>,
         fetchedAt: Instant,
+        metadata: FeedMetadata?,
     ) {
         mutex.withLock {
             schedules[week] = CachedSchedule(games, fetchedAt)
             this.ratings.putAll(ratings)
+            if (metadata != null) this.metadata = metadata
         }
     }
 

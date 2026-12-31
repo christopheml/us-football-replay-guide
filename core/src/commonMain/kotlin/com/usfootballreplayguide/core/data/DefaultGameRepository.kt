@@ -66,7 +66,7 @@ internal class DefaultGameRepository(
         suspendRunCatching {
             val manifest = api.index()
             val fetchedAt = clock.now()
-            recordFeedMetadata(fetchedAt, manifest.generatedAt)
+            cache.putFeedMetadata(feedMetadataAt(fetchedAt, manifest.generatedAt))
             val week = manifest.currentWeek ?: error("no currentWeek in feed manifest")
             require(week.year > 0 && week.number > 0) { "invalid currentWeek $week" }
             week.also { cachedCurrentWeek = it to fetchedAt }
@@ -159,16 +159,13 @@ internal class DefaultGameRepository(
 
     override fun close() = api.close()
 
-    private suspend fun recordFeedMetadata(fetchedAt: Instant, rawGeneratedAt: String?) {
+    private suspend fun feedMetadataAt(fetchedAt: Instant, rawGeneratedAt: String?): FeedMetadata {
         val parsedGeneratedAt = rawGeneratedAt?.let { raw ->
             runCatching { Instant.parse(raw) }.getOrNull()
         }
-        val existing = cache.feedMetadata()
-        cache.putFeedMetadata(
-            FeedMetadata(
-                fetchedAt = fetchedAt,
-                generatedAt = parsedGeneratedAt ?: existing?.generatedAt,
-            ),
+        return FeedMetadata(
+            fetchedAt = fetchedAt,
+            generatedAt = parsedGeneratedAt ?: cache.feedMetadata()?.generatedAt,
         )
     }
 
@@ -192,8 +189,7 @@ internal class DefaultGameRepository(
             )
             ratedById[entry.game.id] = RatedGame(entry.game.id, actionScore, insights)
         }
-        cache.putWeek(week, games, cachedRatings, now)
-        recordFeedMetadata(now, feed.generatedAt)
+        cache.putWeek(week, games, cachedRatings, now, feedMetadataAt(now, feed.generatedAt))
         return games to ratedById
     }
 

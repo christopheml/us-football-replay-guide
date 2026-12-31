@@ -69,6 +69,7 @@ class FileGameDataCache(private val file: File) : GameDataCache {
         games: List<Game>,
         ratings: Map<String, CachedRating>,
         fetchedAt: Instant,
+        metadata: FeedMetadata?,
     ) {
         mutex.withLock {
             val current = load()
@@ -81,6 +82,7 @@ class FileGameDataCache(private val file: File) : GameDataCache {
                         )
                         ),
                     ratings = current.ratings + ratings,
+                    metadata = metadata ?: current.metadata,
                 ),
             )
         }

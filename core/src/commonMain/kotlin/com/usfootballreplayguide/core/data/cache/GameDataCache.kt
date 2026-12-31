@@ -38,11 +38,13 @@ interface GameDataCache {
 
     suspend fun schedule(week: SeasonWeek): CachedSchedule?
 
+    /** Stores a week and, when given, the feed [metadata] in the same write. */
     suspend fun putWeek(
         week: SeasonWeek,
         games: List<Game>,
         ratings: Map<String, CachedRating>,
         fetchedAt: Instant,
+        metadata: FeedMetadata? = null,
     )
 
     suspend fun game(gameId: String): Game?

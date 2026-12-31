@@ -227,5 +227,9 @@ class FileGameDataCacheTest {
 
             val reader = FileGameDataCache(file)
             assertEquals(updated, reader.feedMetadata())
+
+            val fromWeek = updated.copy(generatedAt = Instant.parse("2025-09-22T06:00:00Z"))
+            writer.putWeek(week, listOf(sampleGame()), emptyMap(), fetchedAt, fromWeek)
+            assertEquals(fromWeek, FileGameDataCache(file).feedMetadata())
         }
 }
