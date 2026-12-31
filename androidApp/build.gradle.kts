@@ -32,15 +32,24 @@ data class ReleaseSigningConfig(
     val keyPassword: String,
 )
 
-fun signingProperty(name: String): String? = providers.environmentVariable(name)
+fun buildProperty(name: String): String? = providers.environmentVariable(name)
     .orElse(providers.gradleProperty(name))
     .orNull
     ?.takeIf { it.isNotBlank() }
 
-val releaseKeystorePath = signingProperty("ANDROID_KEYSTORE_PATH")
-val releaseKeystorePassword = signingProperty("ANDROID_KEYSTORE_PASSWORD")
-val releaseKeyAlias = signingProperty("ANDROID_KEY_ALIAS")
-val releaseKeyPassword = signingProperty("ANDROID_KEY_PASSWORD")
+fun deriveVersionCode(versionName: String): Int {
+    val match = Regex("""^(\d+)\.(\d+)(?:\.(\d+))?""").find(versionName) ?: return 1
+    val major = match.groupValues[1].toIntOrNull() ?: return 1
+    val minor = match.groupValues[2].toIntOrNull() ?: return 1
+    val patch = match.groupValues[3].toIntOrNull() ?: 0
+    if (minor >= 1_000 || patch >= 1_000) return 1
+    return (major * 1_000_000 + minor * 1_000 + patch).coerceAtLeast(1)
+}
+
+val releaseKeystorePath = buildProperty("ANDROID_KEYSTORE_PATH")
+val releaseKeystorePassword = buildProperty("ANDROID_KEYSTORE_PASSWORD")
+val releaseKeyAlias = buildProperty("ANDROID_KEY_ALIAS")
+val releaseKeyPassword = buildProperty("ANDROID_KEY_PASSWORD")
 val releaseSigning =
     if (
         releaseKeystorePath != null &&
@@ -58,16 +67,25 @@ val releaseSigning =
         null
     }
 
+val configuredVersionName = buildProperty("ANDROID_VERSION_NAME")
+    ?.removePrefix("v")
+    ?.takeIf { it.isNotBlank() }
+val appVersionName = configuredVersionName ?: "1.0"
+val appVersionCode = buildProperty("ANDROID_VERSION_CODE")
+    ?.toIntOrNull()
+    ?: configuredVersionName?.let(::deriveVersionCode)
+    ?: 1
+
 android {
-    namespace = "com.usfootballreplayguide.app.android"
+    namespace = "fr.christopheml.ufrg"
     compileSdk = libs.versions.androidCompileSdk.get().toInt()
 
     defaultConfig {
-        applicationId = "com.usfootballreplayguide.app"
+        applicationId = "fr.christopheml.ufrg"
         minSdk = libs.versions.androidMinSdk.get().toInt()
         targetSdk = libs.versions.androidTargetSdk.get().toInt()
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = appVersionCode
+        versionName = appVersionName
     }
 
     compileOptions {
