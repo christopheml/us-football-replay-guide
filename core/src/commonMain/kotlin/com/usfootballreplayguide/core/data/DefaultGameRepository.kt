@@ -85,27 +85,16 @@ internal class DefaultGameRepository(
             return@withContext Result.success(cached.games.withRatings(ratings))
         }
         val fetched = suspendRunCatching {
-            val (games, weekRatings) = fetchAndCacheWeek(week)
-            games.map { game ->
-                val rated = weekRatings[game.id]
-                if (rated != null) game.copy(actionScore = rated.actionScore) else game
-            }.withCachedRatings()
+            fetchAndCacheWeek(week).first.withCachedRatings()
         }
-        if (fetched.isSuccess) return@withContext fetched
-        if (!allowStaleFallback) return@withContext fetched
+        if (fetched.isSuccess || !allowStaleFallback) return@withContext fetched
         // Stale data beats an empty screen; only fail when there is nothing to show.
         val stale = cached?.games?.withCachedRatings()
         if (stale != null) Result.success(stale) else fetched
     }
 
     override suspend fun cachedGame(gameId: String): Game? = withContext(Dispatchers.Default) {
-        val game = cache.game(gameId) ?: return@withContext null
-        val cachedRating = cache.rating(gameId)?.takeIf { it.isValid() }
-        if (cachedRating != null) {
-            game.copy(actionScore = cachedRating.actionScore)
-        } else {
-            game
-        }
+        cache.game(gameId)?.let { listOf(it).withCachedRatings().single() }
     }
 
     override suspend fun rating(game: Game, refresh: Boolean): Result<RatedGame> =
@@ -136,12 +125,8 @@ internal class DefaultGameRepository(
                     async { loadSchedule(candidate, refresh = false, allowStaleFallback = false) }
                 }.awaitAll()
             }
-            scheduleResults.firstOrNull { it.isFailure }?.let { failed ->
-                throw failed.exceptionOrNull()
-                    ?: IllegalStateException("Failed to load schedules for $from..$until")
-            }
             val games = scheduleResults
-                .flatMap { it.getOrElse { emptyList() } }
+                .flatMap { it.getOrThrow() }
                 .distinctBy { it.id }
                 .filter { it.kickoff >= from && it.kickoff < until && it.isRateable }
             val unrated = games.firstOrNull { it.actionScore == null }
