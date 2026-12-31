@@ -160,13 +160,10 @@ object Strings {
         "$count matchs joués"
     }
 
-    fun digestTitle(count: Int): String = when {
-        count <= 0 -> "Rien à signaler hier"
-        count == 1 -> "1 match à voir hier"
-        else -> "$count matchs à voir hier"
-    }
+    fun digestTitle(count: Int): String =
+        if (count == 1) "1 match à voir hier" else "$count matchs à voir hier"
 
     fun digestSummary(games: List<String>): String = games.joinToString(" · ")
 
-    fun digestMoreGames(count: Int): String = if (count <= 1) "+$count autre" else "+$count autres"
+    fun digestMoreGames(count: Int): String = "+$count autres"
 }

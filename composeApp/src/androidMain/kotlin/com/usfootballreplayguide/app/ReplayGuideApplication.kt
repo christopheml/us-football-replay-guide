@@ -44,12 +44,7 @@ class ReplayGuideApplication : Application() {
         AndroidAppContext.install(this)
 
         val preferences = DataStoreAppPreferences(this)
-        val cacheFile = noBackupFilesDir.resolve("game-cache.json")
-        val legacyCacheFile = filesDir.resolve("game-cache.json")
-        if (!cacheFile.exists() && legacyCacheFile.exists()) {
-            legacyCacheFile.renameTo(cacheFile)
-        }
-        val cache = FileGameDataCache(cacheFile)
+        val cache = FileGameDataCache(noBackupFilesDir.resolve("game-cache.json"))
         val logoCache = FileLogoDiskCache(cacheDir.resolve("team-logos"))
         AppServices.install(
             AppGraph(

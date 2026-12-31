@@ -46,13 +46,8 @@ private val AppShapes = Shapes(
 )
 
 @Composable
-fun ReplayGuideTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
-    /** Material You: follow the wallpaper on Android 12+, when the user allows it. */
-    dynamicColor: Boolean = true,
-    content: @Composable () -> Unit,
-) {
-    val scheme: ColorScheme = (if (dynamicColor) dynamicColorScheme(darkTheme) else null)
+fun ReplayGuideTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
+    val scheme: ColorScheme = dynamicColorScheme(darkTheme)
         ?: if (darkTheme) DarkColors else LightColors
 
     CompositionLocalProvider(LocalIsDarkTheme provides darkTheme) {

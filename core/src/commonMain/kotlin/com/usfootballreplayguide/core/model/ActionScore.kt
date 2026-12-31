@@ -97,14 +97,11 @@ data class ActionScore(
     val positivePoints: Double,
     val negativePoints: Double,
     val suspenseMultiplier: Double,
-    val isBlowout: Boolean,
     val cappedByBlowout: Boolean,
     val positiveLines: List<ActionScoreLine> = emptyList(),
     val negativeLines: List<ActionScoreLine> = emptyList(),
     val missingSignals: List<ActionSignal> = emptyList(),
-) {
-    val netBeforeSuspense: Double get() = positivePoints - negativePoints
-}
+)
 
 /**
  * Shared spoiler-free ordering for games by action verdict priority, best first.

@@ -40,8 +40,8 @@ class FormattingTest {
         id = "g1",
         week = SeasonWeek(2025, SeasonPhase.REGULAR, 3),
         kickoff = Instant.parse(kickoff),
-        home = Team("1", "SEA", "Seattle Seahawks", "Seahawks"),
-        away = Team("2", "SF", "San Francisco 49ers", "49ers"),
+        home = Team("SEA", "Seattle Seahawks"),
+        away = Team("SF", "San Francisco 49ers"),
         status = status,
     )
 

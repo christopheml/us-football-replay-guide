@@ -284,19 +284,11 @@ private fun LabelledSlider(
     steps: Int,
     onChange: (Float) -> Unit,
     onChangeFinished: () -> Unit,
-    subtitle: String? = null,
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
             Text(value, style = MaterialTheme.typography.titleMedium)
-        }
-        subtitle?.let {
-            Text(
-                text = it,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
         }
         Slider(
             value = position,

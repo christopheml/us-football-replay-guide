@@ -31,7 +31,6 @@ import com.usfootballreplayguide.core.model.SeasonWeek
 import com.usfootballreplayguide.core.model.actionGameComparator
 import com.usfootballreplayguide.core.scoring.ActionScoreCalculator
 import com.usfootballreplayguide.core.suspendRunCatching
-import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -49,7 +48,6 @@ internal class DefaultGameRepository(
     private val cache: GameDataCache,
     private val actionCalculator: ActionScoreCalculator = ActionScoreCalculator(),
     private val clock: Clock = Clock.System,
-    private val workDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : GameRepository {
 
     @Volatile
@@ -57,7 +55,7 @@ internal class DefaultGameRepository(
 
     override fun cachedCurrentWeek(): SeasonWeek? = cachedCurrentWeek?.first
 
-    override suspend fun currentWeek(): SeasonWeek = withContext(workDispatcher) {
+    override suspend fun currentWeek(): SeasonWeek = withContext(Dispatchers.Default) {
         val now = clock.now()
         cachedCurrentWeek?.let { (week, fetchedAt) ->
             val age = now - fetchedAt
@@ -80,7 +78,7 @@ internal class DefaultGameRepository(
         week: SeasonWeek,
         refresh: Boolean,
         allowStaleFallback: Boolean,
-    ): Result<List<Game>> = withContext(workDispatcher) {
+    ): Result<List<Game>> = withContext(Dispatchers.Default) {
         val cached = cache.schedule(week)
         val ratings = if (!refresh && cached != null) cache.allRatings() else null
         if (!refresh && cached != null && ratings != null && cached.isFresh(ratings)) {
@@ -100,7 +98,7 @@ internal class DefaultGameRepository(
         if (stale != null) Result.success(stale) else fetched
     }
 
-    override suspend fun cachedGame(gameId: String): Game? = withContext(workDispatcher) {
+    override suspend fun cachedGame(gameId: String): Game? = withContext(Dispatchers.Default) {
         val game = cache.game(gameId) ?: return@withContext null
         val cachedRating = cache.rating(gameId)?.takeIf { it.isValid() }
         if (cachedRating != null) {
@@ -111,11 +109,11 @@ internal class DefaultGameRepository(
     }
 
     override suspend fun rating(game: Game, refresh: Boolean): Result<RatedGame> =
-        withContext(workDispatcher) {
+        withContext(Dispatchers.Default) {
             if (!refresh) {
                 cache.rating(game.id)?.takeIf { it.isValid() }?.let {
                     return@withContext Result.success(
-                        RatedGame(game.id, it.actionScore, it.insights),
+                        RatedGame(it.actionScore, it.insights),
                     )
                 }
             }
@@ -155,9 +153,7 @@ internal class DefaultGameRepository(
     }
 
     override suspend fun feedMetadata(): FeedMetadata? =
-        withContext(workDispatcher) { cache.feedMetadata() }
-
-    override fun close() = api.close()
+        withContext(Dispatchers.Default) { cache.feedMetadata() }
 
     private suspend fun feedMetadataAt(fetchedAt: Instant, rawGeneratedAt: String?): FeedMetadata {
         val parsedGeneratedAt = rawGeneratedAt?.let { raw ->
@@ -187,7 +183,7 @@ internal class DefaultGameRepository(
                 insights = insights,
                 fetchedAt = now,
             )
-            ratedById[entry.game.id] = RatedGame(entry.game.id, actionScore, insights)
+            ratedById[entry.game.id] = RatedGame(actionScore, insights)
         }
         cache.putWeek(week, games, cachedRatings, now, feedMetadataAt(now, feed.generatedAt))
         return games to ratedById

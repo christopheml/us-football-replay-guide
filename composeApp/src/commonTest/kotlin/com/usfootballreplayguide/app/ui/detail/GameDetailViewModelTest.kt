@@ -69,20 +69,18 @@ class GameDetailViewModelTest {
         id = id,
         week = week,
         kickoff = Instant.parse("2025-10-05T17:00:00Z"),
-        home = Team("h$id", "SEA", "Seattle Seahawks", "Seahawks"),
-        away = Team("a$id", "SF", "San Francisco 49ers", "49ers"),
+        home = Team("SEA", "Seattle Seahawks"),
+        away = Team("SF", "San Francisco 49ers"),
         status = GameStatus(state = GameState.FINAL),
     )
 
     private fun stubRating(gameId: String) = RatedGame(
-        gameId = gameId,
         actionScore = ActionScore(
             value = 82.0,
             verdict = ActionVerdict.WATCH_TWO_STARS,
             positivePoints = 82.0,
             negativePoints = 0.0,
             suspenseMultiplier = 1.0,
-            isBlowout = false,
             cappedByBlowout = false,
         ),
         insights = GameInsights(gameId = gameId, totalPoints = 41, finalMargin = 3),

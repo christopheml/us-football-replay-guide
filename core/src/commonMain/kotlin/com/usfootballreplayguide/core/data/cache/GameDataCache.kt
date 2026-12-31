@@ -53,9 +53,9 @@ interface GameDataCache {
 
     suspend fun allRatings(): Map<String, CachedRating>
 
-    suspend fun feedMetadata(): FeedMetadata? = null
+    suspend fun feedMetadata(): FeedMetadata?
 
-    suspend fun putFeedMetadata(metadata: FeedMetadata) = Unit
+    suspend fun putFeedMetadata(metadata: FeedMetadata)
 }
 
 @Serializable

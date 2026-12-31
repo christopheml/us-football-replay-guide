@@ -173,7 +173,6 @@ class ActionScoreCalculator(private val config: ActionScoreConfig = ActionScoreC
             }
             ).takeIf { it.isFinite() } ?: 0.0
 
-        val blowout = isBlowout(insights)
         val rawVerdict = when {
             value >= config.threeStarsThreshold -> ActionVerdict.WATCH_THREE_STARS
             value >= config.twoStarsThreshold -> ActionVerdict.WATCH_TWO_STARS
@@ -181,7 +180,7 @@ class ActionScoreCalculator(private val config: ActionScoreConfig = ActionScoreC
             value >= config.highlightsThreshold -> ActionVerdict.HIGHLIGHTS_ONLY
             else -> ActionVerdict.SKIP
         }
-        val cappedByBlowout = blowout && rawVerdict.isFullWatch
+        val cappedByBlowout = rawVerdict.isFullWatch && isBlowout(insights)
         val verdict = if (cappedByBlowout) ActionVerdict.HIGHLIGHTS_ONLY else rawVerdict
 
         return ActionScore(
@@ -190,7 +189,6 @@ class ActionScoreCalculator(private val config: ActionScoreConfig = ActionScoreC
             positivePoints = positivePoints,
             negativePoints = negativePoints,
             suspenseMultiplier = suspenseMultiplier,
-            isBlowout = blowout,
             cappedByBlowout = cappedByBlowout,
             positiveLines = positiveLines,
             negativeLines = negativeLines,
@@ -212,7 +210,7 @@ class ActionScoreCalculator(private val config: ActionScoreConfig = ActionScoreC
             (config.maxSuspenseMultiplier - config.minSuspenseMultiplier) * ratio
     }
 
-    private fun isBlowout(insights: GameInsights): Boolean {
+    internal fun isBlowout(insights: GameInsights): Boolean {
         val margin = abs(insights.finalMargin)
         val q4 = insights.competitiveQ4Fraction?.takeIf { it.isFinite() }?.coerceIn(0.0, 1.0)
         return if (q4 != null) {

@@ -28,7 +28,7 @@ import com.usfootballreplayguide.core.model.SeasonWeek
 import kotlin.time.Instant
 
 /** Everything the UI and the background worker need from the data layer. */
-interface GameRepository : AutoCloseable {
+interface GameRepository {
 
     /** The week the feed currently points to, falling back to a local estimate when offline. */
     suspend fun currentWeek(): SeasonWeek
@@ -50,8 +50,6 @@ interface GameRepository : AutoCloseable {
 
     /** Timestamps of the last feed download and the feed's own generation, if cached. */
     suspend fun feedMetadata(): FeedMetadata? = null
-
-    override fun close() = Unit
 }
 
-data class RatedGame(val gameId: String, val actionScore: ActionScore, val insights: GameInsights)
+data class RatedGame(val actionScore: ActionScore, val insights: GameInsights)

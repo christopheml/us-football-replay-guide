@@ -23,10 +23,8 @@ package com.usfootballreplayguide.core.domain
 import com.usfootballreplayguide.core.data.GameRepository
 import com.usfootballreplayguide.core.data.settings.AppPreferences
 import com.usfootballreplayguide.core.model.ActionVerdict
-import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
-import kotlinx.datetime.minus
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
@@ -49,11 +47,9 @@ class MustWatchDigest(
     ): Result<Digest> {
         val now = clock.now()
         val today = now.toLocalDateTime(timeZone).date
-        val yesterday = today.minus(1, DateTimeUnit.DAY)
         return forWindow(
             from = now - 24.hours,
             until = now,
-            date = yesterday,
             generatedOn = today,
         )
     }
@@ -61,7 +57,6 @@ class MustWatchDigest(
     private suspend fun forWindow(
         from: Instant,
         until: Instant,
-        date: LocalDate,
         generatedOn: LocalDate,
     ): Result<Digest> {
         val settings = preferences.current()
@@ -74,10 +69,9 @@ class MustWatchDigest(
                 }
                 .mapNotNull { game ->
                     val verdict = game.actionScore?.verdict ?: return@mapNotNull null
-                    Entry(gameId = game.id, matchup = game.matchup, verdict = verdict)
+                    Entry(matchup = game.matchup, verdict = verdict)
                 }
             Digest(
-                date = date,
                 generatedOn = generatedOn,
                 games = picks,
                 allGamesPlayed = games.size,
@@ -86,16 +80,14 @@ class MustWatchDigest(
     }
 
     /** Spoiler-free projection of a rated game for notifications and summaries. */
-    data class Entry(val gameId: String, val matchup: String, val verdict: ActionVerdict)
+    data class Entry(val matchup: String, val verdict: ActionVerdict)
 
     data class Digest(
-        val date: LocalDate,
         val generatedOn: LocalDate,
         /** Games matching the user's minimum verdict, best first. Structurally spoiler-free. */
         val games: List<Entry>,
         val allGamesPlayed: Int,
     ) {
         val isEmpty: Boolean get() = games.isEmpty()
-        val best: Entry? get() = games.firstOrNull()
     }
 }

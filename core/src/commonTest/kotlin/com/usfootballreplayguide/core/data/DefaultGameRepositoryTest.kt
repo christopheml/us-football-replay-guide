@@ -215,9 +215,8 @@ class DefaultGameRepositoryTest {
         ).forYesterday(paris).getOrThrow()
 
         assertEquals(LocalDate(2025, 9, 22), digest.generatedOn)
-        assertEquals(LocalDate(2025, 9, 21), digest.date)
         assertEquals(1, digest.allGamesPlayed)
-        assertEquals(listOf("2025_03_SF_SEA"), digest.games.map { it.gameId })
+        assertEquals(listOf("SF @ SEA"), digest.games.map { it.matchup })
     }
 
     @Test
@@ -453,11 +452,9 @@ class DefaultGameRepositoryTest {
             api = NflverseFeedApi(createFeedHttpClient(engine)),
             cache = InMemoryGameDataCache(),
         )
-        repo.use {
-            val games = it.schedule(week).getOrThrow()
-            assertEquals(2, games.size)
-            assertEquals(2, attempts)
-        }
+        val games = repo.schedule(week).getOrThrow()
+        assertEquals(2, games.size)
+        assertEquals(2, attempts)
     }
 
     @Test
@@ -471,10 +468,8 @@ class DefaultGameRepositoryTest {
             api = NflverseFeedApi(createFeedHttpClient(engine)),
             cache = InMemoryGameDataCache(),
         )
-        repo.use {
-            assertTrue(it.schedule(week).isFailure)
-            assertEquals(1, attempts)
-        }
+        assertTrue(repo.schedule(week).isFailure)
+        assertEquals(1, attempts)
     }
 
     @Test

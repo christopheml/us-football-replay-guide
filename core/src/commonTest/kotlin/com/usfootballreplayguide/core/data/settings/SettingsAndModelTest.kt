@@ -72,8 +72,8 @@ class SettingsAndModelTest {
             id = id,
             week = week,
             kickoff = Instant.parse("2025-10-05T17:00:00Z"),
-            home = Team("h", "SEA", "Seattle", "Seahawks"),
-            away = Team("a", "SF", "San Francisco", "49ers"),
+            home = Team("SEA", "Seattle"),
+            away = Team("SF", "San Francisco"),
             status = GameStatus(GameState.FINAL),
         )
 
@@ -118,8 +118,8 @@ class SettingsAndModelTest {
                 id = id,
                 week = week,
                 kickoff = Instant.parse(kickoff),
-                home = Team("h$id", "SEA", "Seattle", "Seahawks"),
-                away = Team("a$id", "SF", "San Francisco", "49ers"),
+                home = Team("SEA", "Seattle"),
+                away = Team("SF", "San Francisco"),
                 status = GameStatus(GameState.FINAL),
                 actionScore = verdict?.let {
                     ActionScore(
@@ -128,7 +128,6 @@ class SettingsAndModelTest {
                         positivePoints = score,
                         negativePoints = 0.0,
                         suspenseMultiplier = 1.0,
-                        isBlowout = false,
                         cappedByBlowout = false,
                     )
                 },
@@ -172,8 +171,8 @@ class SettingsAndModelTest {
             id = "g1",
             week = SeasonWeek(2025, SeasonPhase.REGULAR, 3),
             kickoff = kickoff,
-            home = Team("1", "SEA", "Seattle Seahawks", "Seahawks"),
-            away = Team("2", "SF", "San Francisco 49ers", "49ers"),
+            home = Team("SEA", "Seattle Seahawks"),
+            away = Team("SF", "San Francisco 49ers"),
             status = GameStatus(state = state),
         )
 

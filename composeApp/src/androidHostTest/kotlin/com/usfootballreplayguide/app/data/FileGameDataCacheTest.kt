@@ -57,10 +57,10 @@ class FileGameDataCacheTest {
         id = id,
         week = week,
         kickoff = Instant.parse("2025-09-21T20:05:00Z"),
-        home = Team("26", "SEA", "Seattle Seahawks", "Seahawks", record = "2-1"),
-        away = Team("25", "SF", "San Francisco 49ers", "49ers", record = "1-2"),
+        home = Team("SEA", "Seattle Seahawks", record = "2-1"),
+        away = Team("SF", "San Francisco 49ers", record = "1-2"),
         status = GameStatus(GameState.FINAL),
-        result = GameResult(24, 17, "26"),
+        result = GameResult(24, 17),
     )
 
     private fun sampleScore() = ActionScore(
@@ -69,7 +69,6 @@ class FileGameDataCacheTest {
         positivePoints = 70.0,
         negativePoints = 5.0,
         suspenseMultiplier = 1.27,
-        isBlowout = false,
         cappedByBlowout = false,
         positiveLines = listOf(ActionScoreLine(ActionSignal.TOUCHDOWN, 5, 24.0)),
         negativeLines = listOf(ActionScoreLine(ActionSignal.PUNTS, 2, 5.0, franchise = 3)),

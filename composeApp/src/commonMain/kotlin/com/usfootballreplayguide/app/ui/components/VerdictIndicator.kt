@@ -57,9 +57,9 @@ import com.usfootballreplayguide.core.text.Labels
 fun VerdictIndicator(
     verdict: ActionVerdict,
     modifier: Modifier = Modifier,
-    color: Color = verdictAccentColor(verdict),
     showLabel: Boolean = true,
 ) {
+    val color = verdictAccentColor(verdict)
     Column(
         modifier = modifier.semantics(mergeDescendants = true) {
             contentDescription = Labels.verdict(verdict)
@@ -191,7 +191,7 @@ private fun StarsArc(count: Int, tint: Color) {
 }
 
 @Composable
-fun verdictAccentColor(verdict: ActionVerdict): Color {
+private fun verdictAccentColor(verdict: ActionVerdict): Color {
     val dark = LocalIsDarkTheme.current
     return when (verdict) {
         // Rare blue, epic purple, legendary orange (darkened on light surfaces for WCAG AA).

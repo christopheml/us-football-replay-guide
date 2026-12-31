@@ -33,13 +33,8 @@ class AppGraph(
     val repository: GameRepository,
     val preferences: AppPreferences,
     val logoLoader: TeamLogoLoader,
-) : AutoCloseable {
+) {
     val digest: MustWatchDigest = MustWatchDigest(repository, preferences)
-
-    override fun close() {
-        repository.close()
-        logoLoader.close()
-    }
 }
 
 object AppServices {

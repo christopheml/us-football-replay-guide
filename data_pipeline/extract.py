@@ -96,10 +96,6 @@ def week_path(year: int, phase: str, number: int) -> str:
     return f"{year}/{PHASE_CODE[phase]}-{number}.json"
 
 
-def week_sort_key(week: dict[str, Any]) -> tuple[int, int, int]:
-    return (int(week["year"]), PHASE_ORDER[week["phase"]], int(week["number"]))
-
-
 def normalize_team_abbr(raw: Any) -> str:
     text = _clean_str(raw)
     if not text:
@@ -137,8 +133,6 @@ def build_season_feed(
 
     for row in season_games:
         week = _schedule_week(row)
-        if week is None:
-            continue
         game_id = _clean_str(row.get("game_id"))
         if not game_id:
             continue
@@ -542,7 +536,7 @@ def _extract_standouts_from_player_stats(
         )
         if attempts > 0:
             rtg = passer_rating(completions, attempts, pass_yards, pass_tds, pass_ints)
-            if attempts >= MIN_PASSING_ATTEMPTS and rtg is not None:
+            if attempts >= MIN_PASSING_ATTEMPTS:
                 best_rtg = rtg if best_rtg is None else max(best_rtg, rtg)
             perf = _passing_performance(name, team, pass_yards, pass_tds, pass_ints, attempts, rtg)
             if perf is not None:
@@ -656,7 +650,7 @@ def _extract_standouts_from_pbp(
 
     for (name, team), st in passing.items():
         rtg = passer_rating(st["comp"], st["att"], st["yds"], st["tds"], st["ints"])
-        if st["att"] >= MIN_PASSING_ATTEMPTS and rtg is not None:
+        if st["att"] >= MIN_PASSING_ATTEMPTS:
             best_rtg = rtg if best_rtg is None else max(best_rtg, rtg)
         perf = _passing_performance(name, team, st["yds"], st["tds"], st["ints"], st["att"], rtg)
         if perf is not None:
@@ -694,27 +688,26 @@ def _passing_performance(
     tds: int,
     ints: int,
     attempts: int,
-    rtg: float | None,
+    rtg: float,
 ) -> dict[str, Any] | None:
     standout = (
         yards >= 300
         or tds >= 3
-        or (rtg is not None and rtg >= 115.0 and attempts >= MIN_PASSING_ATTEMPTS)
+        or (rtg >= 115.0 and attempts >= MIN_PASSING_ATTEMPTS)
     )
     if not standout or ints >= 3:
         return None
     quality = (
         0.4 * _ramp(yards, 250.0, 400.0)
         + 0.4 * _ramp(tds, 2.0, 5.0)
-        + 0.2 * (_ramp(rtg, 90.0, 150.0) if rtg is not None else 0.0)
+        + 0.2 * _ramp(rtg, 90.0, 150.0)
     )
     parts = [f"{yards} YDS"]
     if tds > 0:
         parts.append(f"{tds} TD")
     if ints > 0:
         parts.append(f"{ints} INT")
-    if rtg is not None:
-        parts.append(f"{rtg:.1f} RTG")
+    parts.append(f"{rtg:.1f} RTG")
     return {
         "playerName": name,
         "teamAbbreviation": team,
@@ -977,11 +970,9 @@ def _schedule_week(row: dict[str, Any]) -> dict[str, Any] | None:
 
 def _schedule_sort_key(row: dict[str, Any]) -> tuple[int, int, str, str, str]:
     week = _schedule_week(row)
-    phase_ord = PHASE_ORDER[week["phase"]] if week else 99
-    week_num = week["number"] if week else 99
     return (
-        phase_ord,
-        week_num,
+        PHASE_ORDER[week["phase"]],
+        week["number"],
         _clean_str(row.get("gameday")) or "",
         _clean_str(row.get("gametime")) or "13:00",
         _clean_str(row.get("game_id")) or "",

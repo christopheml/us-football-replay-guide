@@ -56,13 +56,8 @@ import kotlin.time.Instant
  * the detail screen after reveal.
  */
 @Composable
-fun GameCard(
-    game: Game,
-    revealed: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    now: Instant = Clock.System.now(),
-) {
+fun GameCard(game: Game, revealed: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val now = Clock.System.now()
     Card(
         onClick = onClick,
         modifier = modifier.fillMaxWidth(),

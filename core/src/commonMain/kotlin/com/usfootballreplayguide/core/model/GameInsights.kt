@@ -22,18 +22,12 @@ package com.usfootballreplayguide.core.model
 
 import kotlinx.serialization.Serializable
 
-@Serializable
-enum class PerformanceCategory { PASSING, RUSHING, RECEIVING, DEFENSE }
-
 /** A standout individual line, e.g. `342 YDS, 4 TD, 138.5 RTG`. */
 @Serializable
 data class StandoutPerformance(
     val playerName: String,
     val teamAbbreviation: String,
-    val category: PerformanceCategory,
     val statLine: String,
-    /** 0.0..1.0 — how exceptional the line is, used by the star power criterion. */
-    val rating: Double,
 )
 
 /**

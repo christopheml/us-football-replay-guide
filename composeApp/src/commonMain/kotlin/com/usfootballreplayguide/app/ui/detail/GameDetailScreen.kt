@@ -63,7 +63,6 @@ import com.usfootballreplayguide.app.ui.Strings
 import com.usfootballreplayguide.app.ui.components.TeamCrest
 import com.usfootballreplayguide.app.ui.components.VerdictIndicator
 import com.usfootballreplayguide.app.ui.components.onVerdictContainerColor
-import com.usfootballreplayguide.app.ui.components.verdictAccentColor
 import com.usfootballreplayguide.app.ui.components.verdictContainerColor
 import com.usfootballreplayguide.core.model.ActionScore
 import com.usfootballreplayguide.core.model.ActionScoreLine
@@ -261,7 +260,6 @@ private fun ActionRatingCard(
                 if (actionScore != null) {
                     VerdictIndicator(
                         verdict = actionScore.verdict,
-                        color = verdictAccentColor(actionScore.verdict),
                         showLabel = false,
                         modifier = Modifier.padding(start = 12.dp),
                     )

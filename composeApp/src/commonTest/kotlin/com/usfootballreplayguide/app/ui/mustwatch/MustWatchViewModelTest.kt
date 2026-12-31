@@ -71,8 +71,8 @@ class MustWatchViewModelTest {
         id = id,
         week = currentWeek,
         kickoff = Instant.parse(kickoff),
-        home = Team("h$id", "SEA", "Seattle Seahawks", "Seahawks"),
-        away = Team("a$id", "SF", "San Francisco 49ers", "49ers"),
+        home = Team("SEA", "Seattle Seahawks"),
+        away = Team("SF", "San Francisco 49ers"),
         status = GameStatus(state = state),
     )
 
@@ -100,7 +100,6 @@ class MustWatchViewModelTest {
                     positivePoints = 90.0,
                     negativePoints = 0.0,
                     suspenseMultiplier = 1.0,
-                    isBlowout = false,
                     cappedByBlowout = false,
                 ),
             )
@@ -147,7 +146,6 @@ class MustWatchViewModelTest {
                 positivePoints = 84.0,
                 negativePoints = 0.0,
                 suspenseMultiplier = 1.0,
-                isBlowout = false,
                 cappedByBlowout = false,
             )
             val score2 = score1.copy(value = 92.0, verdict = ActionVerdict.WATCH_THREE_STARS)

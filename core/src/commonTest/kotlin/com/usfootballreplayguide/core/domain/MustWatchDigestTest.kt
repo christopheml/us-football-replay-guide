@@ -40,7 +40,6 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.time.Instant
@@ -79,21 +78,17 @@ class MustWatchDigestTest {
         week = week,
         kickoff = Instant.parse("2025-09-21T17:00:00Z"),
         home = Team(
-            id = "h$id",
             abbreviation = home,
             displayName = home,
-            shortName = home,
             record = "3-0",
         ),
         away = Team(
-            id = "a$id",
             abbreviation = away,
             displayName = away,
-            shortName = away,
             record = "1-2",
         ),
         status = GameStatus(state = GameState.FINAL),
-        result = GameResult(homeScore = 31, awayScore = 28, winnerTeamId = "h$id"),
+        result = GameResult(homeScore = 31, awayScore = 28),
         actionScore = actionVerdict?.let {
             ActionScore(
                 value = actionValue,
@@ -101,7 +96,6 @@ class MustWatchDigestTest {
                 positivePoints = actionValue,
                 negativePoints = 0.0,
                 suspenseMultiplier = 1.0,
-                isBlowout = false,
                 cappedByBlowout = false,
             )
         },
@@ -124,9 +118,7 @@ class MustWatchDigestTest {
             ),
         ).forYesterday(timeZone).getOrThrow()
 
-        assertEquals(listOf("2", "3"), watchOnly.games.map { it.gameId })
-        assertEquals("KC @ BUF", watchOnly.best?.matchup)
-        assertEquals(ActionVerdict.WATCH_THREE_STARS, watchOnly.best?.verdict)
+        assertEquals(listOf("KC @ BUF", "GB @ DET"), watchOnly.games.map { it.matchup })
         assertEquals(5, watchOnly.allGamesPlayed)
 
         val withHighlights = MustWatchDigest(
@@ -136,7 +128,10 @@ class MustWatchDigestTest {
             ),
         ).forYesterday(timeZone).getOrThrow()
 
-        assertEquals(listOf("2", "3", "1"), withHighlights.games.map { it.gameId })
+        assertEquals(
+            listOf("KC @ BUF", "GB @ DET", "SF @ SEA"),
+            withHighlights.games.map { it.matchup },
+        )
     }
 
     @Test
@@ -150,9 +145,9 @@ class MustWatchDigestTest {
 
         assertEquals(
             listOf(
-                MustWatchDigest.Entry("2", "KC @ BUF", ActionVerdict.WATCH_THREE_STARS),
-                MustWatchDigest.Entry("3", "GB @ DET", ActionVerdict.WATCH_ONE_STAR),
-                MustWatchDigest.Entry("1", "SF @ SEA", ActionVerdict.HIGHLIGHTS_ONLY),
+                MustWatchDigest.Entry("KC @ BUF", ActionVerdict.WATCH_THREE_STARS),
+                MustWatchDigest.Entry("GB @ DET", ActionVerdict.WATCH_ONE_STAR),
+                MustWatchDigest.Entry("SF @ SEA", ActionVerdict.HIGHLIGHTS_ONLY),
             ),
             digest.games,
         )
@@ -170,7 +165,6 @@ class MustWatchDigestTest {
         ).forYesterday(timeZone).getOrThrow()
 
         assertTrue(digest.isEmpty)
-        assertNull(digest.best)
     }
 
     @Test
@@ -185,7 +179,6 @@ class MustWatchDigestTest {
             .getOrThrow()
 
         assertEquals(LocalDate(2025, 9, 22), digest.generatedOn)
-        assertEquals(LocalDate(2025, 9, 21), digest.date)
         assertEquals(Instant.parse("2025-09-21T12:30:00Z"), repository.requestedFrom)
         assertEquals(Instant.parse("2025-09-22T12:30:00Z"), repository.requestedUntil)
     }
@@ -204,7 +197,6 @@ class MustWatchDigestTest {
             .getOrThrow()
 
         assertEquals(LocalDate(2025, 11, 2), digest.generatedOn)
-        assertEquals(LocalDate(2025, 11, 1), digest.date)
         assertEquals(Instant.parse("2025-11-02T04:30:00Z"), repository.requestedFrom)
         assertEquals(Instant.parse("2025-11-03T04:30:00Z"), repository.requestedUntil)
     }
