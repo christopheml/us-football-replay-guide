@@ -35,10 +35,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
-import java.io.FileOutputStream
-import java.nio.file.AtomicMoveNotSupportedException
-import java.nio.file.Files
-import java.nio.file.StandardCopyOption
 import kotlin.time.Instant
 
 /**
@@ -137,33 +133,7 @@ class FileGameDataCache(private val file: File) : GameDataCache {
         snapshot = pruned
         val encoded = json.encodeToString(Snapshot.serializer(), pruned).encodeToByteArray()
         withContext(NonCancellable + Dispatchers.IO) {
-            suspendRunCatching {
-                val parent = file.parentFile ?: File(".")
-                parent.mkdirs()
-                val tmp = File.createTempFile("game-cache-", ".tmp", parent)
-                try {
-                    FileOutputStream(tmp).use { stream ->
-                        stream.write(encoded)
-                        stream.fd.sync()
-                    }
-                    try {
-                        Files.move(
-                            tmp.toPath(),
-                            file.toPath(),
-                            StandardCopyOption.ATOMIC_MOVE,
-                            StandardCopyOption.REPLACE_EXISTING,
-                        )
-                    } catch (_: AtomicMoveNotSupportedException) {
-                        Files.move(
-                            tmp.toPath(),
-                            file.toPath(),
-                            StandardCopyOption.REPLACE_EXISTING,
-                        )
-                    }
-                } finally {
-                    if (tmp.exists()) tmp.delete()
-                }
-            }
+            suspendRunCatching { file.writeAtomically(encoded, sync = true) }
         }
     }
 
