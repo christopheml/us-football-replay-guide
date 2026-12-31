@@ -79,7 +79,8 @@ fun ScheduleScreen(
             onRefresh = viewModel::refresh,
         )
 
-        if (state.ratingInProgress) {
+        // Refresh feedback while the current games stay on screen.
+        if (state.loading && state.games.isNotEmpty()) {
             LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
         }
 
@@ -112,7 +113,6 @@ fun ScheduleScreen(
                     games = state.games,
                     currentWeek = state.currentWeek,
                     settings = state.settings,
-                    ratingInProgress = state.ratingInProgress,
                     onGameClick = onGameClick,
                     contentPadding = contentPadding,
                     listState = listState,
@@ -127,7 +127,6 @@ private fun GameList(
     games: List<Game>,
     currentWeek: SeasonWeek?,
     settings: UserSettings,
-    ratingInProgress: Boolean,
     onGameClick: (Game) -> Unit,
     contentPadding: PaddingValues,
     listState: LazyListState,
@@ -158,7 +157,6 @@ private fun GameList(
                 GameCard(
                     game = game,
                     revealed = settings.isRevealed(game, currentWeek),
-                    ratingInProgress = ratingInProgress,
                     onClick = { onGameClick(game) },
                 )
             }

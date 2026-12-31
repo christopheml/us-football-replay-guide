@@ -45,7 +45,6 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlin.time.Instant
 
@@ -55,7 +54,6 @@ class ScheduleViewModelTest {
     private val testDispatcher = StandardTestDispatcher()
     private val week1 = SeasonWeek(2025, SeasonPhase.REGULAR, 1)
     private val week2 = SeasonWeek(2025, SeasonPhase.REGULAR, 2)
-    private val week3 = SeasonWeek(2025, SeasonPhase.REGULAR, 3)
 
     @BeforeTest
     fun setUp() {
@@ -99,19 +97,12 @@ class ScheduleViewModelTest {
     private class FakeRepository(
         private val current: SeasonWeek,
         private val onSchedule: suspend (SeasonWeek, Boolean) -> Result<List<Game>>,
-        private val onRateWeek: suspend (List<Game>, Boolean, suspend (RatedGame) -> Unit) -> Unit =
-            { _, _, _ -> },
     ) : GameRepository {
         override suspend fun currentWeek(): SeasonWeek = current
         override suspend fun schedule(week: SeasonWeek, refresh: Boolean): Result<List<Game>> =
             onSchedule(week, refresh)
         override suspend fun rating(game: Game, refresh: Boolean): Result<RatedGame> =
             Result.failure(UnsupportedOperationException())
-        override suspend fun rateWeek(
-            games: List<Game>,
-            refresh: Boolean,
-            onRated: suspend (RatedGame) -> Unit,
-        ) = onRateWeek(games, refresh, onRated)
         override suspend fun ratedGamesOn(from: Instant, until: Instant): Result<List<Game>> =
             Result.success(emptyList())
     }
@@ -149,53 +140,20 @@ class ScheduleViewModelTest {
     }
 
     @Test
-    fun `resets ratingInProgress when switching from rating week to an upcoming week`() =
-        runTest(testDispatcher) {
-            val ratingGate = CompletableDeferred<Unit>()
-            val week1Final = game("w1-final", week1, state = GameState.FINAL)
-            val week3Upcoming = game("w3-upcoming", week3, state = GameState.SCHEDULED)
-            val repo = FakeRepository(
-                current = week1,
-                onSchedule = { week, _ ->
-                    when (week) {
-                        week1 -> Result.success(listOf(week1Final))
-                        else -> Result.success(listOf(week3Upcoming))
-                    }
-                },
-                onRateWeek = { _, _, _ -> ratingGate.await() },
-            )
-
-            val vm = ScheduleViewModel(repo, InMemoryAppPreferences())
-            testScheduler.runCurrent()
-            assertTrue(vm.state.value.ratingInProgress)
-
-            // Switch to an upcoming week with nothing to rate.
-            vm.selectWeek(week3)
-            advanceUntilIdle()
-            assertFalse(
-                vm.state.value.ratingInProgress,
-                "ratingInProgress must never remain stuck after switching to an upcoming week",
-            )
-            assertEquals(listOf("w3-upcoming"), vm.state.value.games.map { it.id })
-        }
-
-    @Test
-    fun `sets failed on network error and recovers on refresh including re-rating`() =
+    fun `sets failed on network error and recovers on refresh with ratings`() =
         runTest(testDispatcher) {
             var offline = true
-            var rateCalls = 0
+            var lastRefresh = false
+            val scored = rated("w1-g1", 86.0).actionScore
             val repo = FakeRepository(
                 current = week1,
-                onSchedule = { _, _ ->
+                onSchedule = { _, refresh ->
+                    lastRefresh = refresh
                     if (offline) {
                         Result.failure(RuntimeException("offline"))
                     } else {
-                        Result.success(listOf(game("w1-g1", week1, state = GameState.FINAL)))
+                        Result.success(listOf(game("w1-g1", week1, score = scored)))
                     }
-                },
-                onRateWeek = { games, _, onRated ->
-                    rateCalls++
-                    games.forEach { onRated(rated(it.id, 86.0)) }
                 },
             )
 
@@ -209,9 +167,8 @@ class ScheduleViewModelTest {
             advanceUntilIdle()
             assertFalse(vm.state.value.failed)
             assertFalse(vm.state.value.loading)
-            assertFalse(vm.state.value.ratingInProgress)
-            assertEquals(1, rateCalls)
-            assertNotNull(vm.state.value.games.single().actionScore)
+            assertTrue(lastRefresh)
+            assertEquals(scored, vm.state.value.games.single().actionScore)
         }
 
     @Test

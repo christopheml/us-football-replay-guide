@@ -31,8 +31,8 @@ import kotlin.time.Instant
  * Persistence contract for everything the app fetches. Implemented in memory here and backed by
  * a file on Android, which keeps `core` free of any platform storage API.
  *
- * Rating a finished game costs one extra request per game, so a cache is what makes the season
- * view usable — a final score never changes, its rating never needs recomputing.
+ * A finished week never changes, so caching it lets the season view and the morning digest work
+ * offline and without refetching.
  */
 interface GameDataCache {
 

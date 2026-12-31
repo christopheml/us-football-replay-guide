@@ -45,13 +45,6 @@ interface GameRepository : AutoCloseable {
     /** Rates one finished game, using the cached rating when there is one. */
     suspend fun rating(game: Game, refresh: Boolean = false): Result<RatedGame>
 
-    /** Rates every finished game of [week], reporting each rating as it lands. */
-    suspend fun rateWeek(
-        games: List<Game>,
-        refresh: Boolean = false,
-        onRated: suspend (RatedGame) -> Unit,
-    )
-
     /** Games that kicked off in `[from, until)`, rated and sorted best-first. Backs the morning digest. */
     suspend fun ratedGamesOn(from: Instant, until: Instant): Result<List<Game>>
 

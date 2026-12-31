@@ -126,7 +126,6 @@ fun MustWatchScreen(
                     GameCard(
                         game = game,
                         revealed = state.settings.isRevealed(game, state.currentWeek),
-                        ratingInProgress = state.loading,
                         onClick = { onGameClick(game) },
                     )
                 }

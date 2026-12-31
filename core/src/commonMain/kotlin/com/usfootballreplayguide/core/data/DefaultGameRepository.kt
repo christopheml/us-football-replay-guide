@@ -36,8 +36,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlin.concurrent.Volatile
 import kotlin.math.abs
@@ -129,48 +127,6 @@ internal class DefaultGameRepository(
             }
         }
 
-    override suspend fun rateWeek(
-        games: List<Game>,
-        refresh: Boolean,
-        onRated: suspend (RatedGame) -> Unit,
-    ) {
-        val rateable = games.filter { it.isRateable }
-        if (rateable.isEmpty()) return
-        val callbackMutex = Mutex()
-        val byWeek = rateable.groupBy { it.week }
-
-        coroutineScope {
-            byWeek.map { (week, weekGames) ->
-                async(workDispatcher) {
-                    val pending = if (refresh) {
-                        weekGames
-                    } else {
-                        val cachedRatings = cache.allRatings()
-                        val remaining = mutableListOf<Game>()
-                        for (game in weekGames) {
-                            val cached = cachedRatings[game.id]?.takeIf { it.isValid() }
-                            if (cached != null) {
-                                val rated = RatedGame(game.id, cached.actionScore, cached.insights)
-                                callbackMutex.withLock { onRated(rated) }
-                            } else {
-                                remaining += game
-                            }
-                        }
-                        remaining
-                    }
-                    if (pending.isEmpty()) return@async
-                    val fetchedRatings = suspendRunCatching {
-                        fetchAndCacheWeek(week).second
-                    }.getOrNull() ?: return@async
-                    for (game in pending) {
-                        val rated = fetchedRatings[game.id] ?: continue
-                        callbackMutex.withLock { onRated(rated) }
-                    }
-                }
-            }.awaitAll()
-        }
-    }
-
     override suspend fun ratedGamesOn(from: Instant, until: Instant): Result<List<Game>> {
         // Use the feed's live week only when querying near today; for historical windows, derive
         // the anchor week from the window end so [anchor, previous] covers the full span.
@@ -197,22 +153,11 @@ internal class DefaultGameRepository(
                 .flatMap { it.getOrElse { emptyList() } }
                 .distinctBy { it.id }
                 .filter { it.kickoff >= from && it.kickoff < until && it.isRateable }
-
-            val rated = mutableMapOf<String, RatedGame>()
-            rateWeek(games) { rated[it.gameId] = it }
-            val ratedGames = games.map { game ->
-                val entry = rated[game.id]
-                if (entry != null) {
-                    game.copy(actionScore = entry.actionScore)
-                } else {
-                    game
-                }
-            }
-            val unrated = ratedGames.firstOrNull { it.actionScore == null }
+            val unrated = games.firstOrNull { it.actionScore == null }
             if (unrated != null) {
                 throw IllegalStateException("Game ${unrated.id} is final but has no rating yet")
             }
-            ratedGames.sortedWith(actionGameComparator())
+            games.sortedWith(actionGameComparator())
         }
     }
 

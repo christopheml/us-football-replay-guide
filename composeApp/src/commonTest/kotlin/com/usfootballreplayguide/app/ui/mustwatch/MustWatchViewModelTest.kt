@@ -26,7 +26,6 @@ import com.usfootballreplayguide.core.data.settings.InMemoryAppPreferences
 import com.usfootballreplayguide.core.model.ActionScore
 import com.usfootballreplayguide.core.model.ActionVerdict
 import com.usfootballreplayguide.core.model.Game
-import com.usfootballreplayguide.core.model.GameInsights
 import com.usfootballreplayguide.core.model.GameState
 import com.usfootballreplayguide.core.model.GameStatus
 import com.usfootballreplayguide.core.model.SeasonPhase
@@ -80,19 +79,12 @@ class MustWatchViewModelTest {
     private class FakeRepository(
         private val current: SeasonWeek,
         private val onSchedule: suspend (SeasonWeek, Boolean) -> Result<List<Game>>,
-        private val onRateWeek: suspend (List<Game>, Boolean, suspend (RatedGame) -> Unit) -> Unit =
-            { _, _, _ -> },
     ) : GameRepository {
         override suspend fun currentWeek(): SeasonWeek = current
         override suspend fun schedule(week: SeasonWeek, refresh: Boolean): Result<List<Game>> =
             onSchedule(week, refresh)
         override suspend fun rating(game: Game, refresh: Boolean): Result<RatedGame> =
             Result.failure(UnsupportedOperationException())
-        override suspend fun rateWeek(
-            games: List<Game>,
-            refresh: Boolean,
-            onRated: suspend (RatedGame) -> Unit,
-        ) = onRateWeek(games, refresh, onRated)
         override suspend fun ratedGamesOn(from: Instant, until: Instant): Result<List<Game>> =
             Result.success(emptyList())
     }
@@ -101,7 +93,17 @@ class MustWatchViewModelTest {
     fun `exposes error when every candidate week fails and recovers on refresh`() =
         runTest(testDispatcher) {
             var offline = true
-            val recentFinal = game("recent", "2025-09-21T20:00:00Z", GameState.FINAL)
+            val recentFinal = game("recent", "2025-09-21T20:00:00Z", GameState.FINAL).copy(
+                actionScore = ActionScore(
+                    value = 90.0,
+                    verdict = ActionVerdict.WATCH_THREE_STARS,
+                    positivePoints = 90.0,
+                    negativePoints = 0.0,
+                    suspenseMultiplier = 1.0,
+                    isBlowout = false,
+                    cappedByBlowout = false,
+                ),
+            )
             val tooOld = game("old", "2025-09-01T20:00:00Z", GameState.FINAL)
             val upcoming = game("upcoming", "2025-09-22T23:00:00Z", GameState.SCHEDULED)
 
@@ -114,25 +116,6 @@ class MustWatchViewModelTest {
                         Result.success(listOf(recentFinal, tooOld, upcoming))
                     } else {
                         Result.success(emptyList())
-                    }
-                },
-                onRateWeek = { games, _, onRated ->
-                    games.forEach { g ->
-                        onRated(
-                            RatedGame(
-                                gameId = g.id,
-                                actionScore = ActionScore(
-                                    value = 90.0,
-                                    verdict = ActionVerdict.WATCH_THREE_STARS,
-                                    positivePoints = 90.0,
-                                    negativePoints = 0.0,
-                                    suspenseMultiplier = 1.0,
-                                    isBlowout = false,
-                                    cappedByBlowout = false,
-                                ),
-                                insights = GameInsights(g.id, totalPoints = 48, finalMargin = 3),
-                            ),
-                        )
                     }
                 },
             )

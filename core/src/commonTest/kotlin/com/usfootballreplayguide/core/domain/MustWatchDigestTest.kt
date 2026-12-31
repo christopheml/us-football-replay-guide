@@ -60,11 +60,6 @@ class MustWatchDigestTest {
         override suspend fun schedule(week: SeasonWeek, refresh: Boolean) = Result.success(games)
         override suspend fun rating(game: Game, refresh: Boolean): Result<RatedGame> =
             Result.failure(UnsupportedOperationException())
-        override suspend fun rateWeek(
-            games: List<Game>,
-            refresh: Boolean,
-            onRated: suspend (RatedGame) -> Unit,
-        ) = Unit
         override suspend fun ratedGamesOn(from: Instant, until: Instant): Result<List<Game>> {
             requestedFrom = from
             requestedUntil = until

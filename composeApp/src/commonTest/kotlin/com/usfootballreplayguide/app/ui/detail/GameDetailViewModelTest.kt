@@ -99,11 +99,6 @@ class GameDetailViewModelTest {
             Result.success(emptyList())
         override suspend fun rating(game: Game, refresh: Boolean): Result<RatedGame> =
             onRating(game)
-        override suspend fun rateWeek(
-            games: List<Game>,
-            refresh: Boolean,
-            onRated: suspend (RatedGame) -> Unit,
-        ) = Unit
         override suspend fun ratedGamesOn(from: Instant, until: Instant): Result<List<Game>> =
             Result.success(emptyList())
     }

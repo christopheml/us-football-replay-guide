@@ -113,28 +113,10 @@ class MustWatchViewModel(
             _state.update {
                 it.copy(
                     games = games.sortedByDescending { game -> game.kickoff },
+                    loading = false,
                     failed = false,
                 )
             }
-
-            // Stay in the loading state until every rating has landed, otherwise the screen
-            // flashes "nothing to watch" while the box scores are still being fetched.
-            val pending = games.filter { refresh || it.actionScore == null }
-            if (pending.isNotEmpty()) {
-                repository.rateWeek(pending, refresh = refresh) { rated ->
-                    _state.update { state ->
-                        val updated = state.games.map { game ->
-                            if (game.id == rated.gameId) {
-                                game.copy(actionScore = rated.actionScore)
-                            } else {
-                                game
-                            }
-                        }
-                        state.copy(games = updated)
-                    }
-                }
-            }
-            _state.update { it.copy(loading = false) }
         }
     }
 
