@@ -167,33 +167,13 @@ class FileGameDataCache(private val file: File) : GameDataCache {
         }
     }
 
+    /** Week keys and nflverse game ids both start with the four-digit season. */
     private fun Snapshot.pruneOlderSeasons(): Snapshot {
-        val latestSeason = schedules.keys
-            .mapNotNull { it.substringBefore('-').toIntOrNull() }
-            .maxOrNull() ?: return this
-        val keptSchedules = schedules.filterKeys { key ->
-            val year = key.substringBefore('-').toIntOrNull()
-            year == null || year >= latestSeason
-        }
-        if (keptSchedules.size == schedules.size) {
-            val keptRatings = ratings.filterKeys { !it.isFromOlderSeason(latestSeason) }
-            return if (keptRatings.size == ratings.size) this else copy(ratings = keptRatings)
-        }
-        val droppedGameIds = schedules
-            .filterKeys { it !in keptSchedules }
-            .values
-            .flatMap { cached -> cached.games.map { it.id } }
-            .toSet()
-        val keptRatings = ratings.filterKeys { gameId ->
-            gameId !in droppedGameIds && !gameId.isFromOlderSeason(latestSeason)
-        }
-        return Snapshot(schedules = keptSchedules, ratings = keptRatings, metadata = metadata)
-    }
-
-    private fun String.isFromOlderSeason(latestSeason: Int): Boolean {
-        if ('_' !in this) return false
-        val year = substringBefore('_').toIntOrNull() ?: return false
-        return year in 1900..3000 && year < latestSeason
+        val latestSeason = schedules.keys.maxOfOrNull { it.take(4) } ?: return this
+        return copy(
+            schedules = schedules.filterKeys { it.take(4) >= latestSeason },
+            ratings = ratings.filterKeys { it.take(4) >= latestSeason },
+        )
     }
 
     private fun SeasonWeek.key(): String = "$year-${phase.name}-$number"
