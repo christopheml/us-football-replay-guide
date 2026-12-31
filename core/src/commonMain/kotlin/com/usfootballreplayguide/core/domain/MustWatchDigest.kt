@@ -26,9 +26,7 @@ import com.usfootballreplayguide.core.model.ActionVerdict
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
-import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.minus
-import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
@@ -59,16 +57,6 @@ class MustWatchDigest(
             generatedOn = today,
         )
     }
-
-    suspend fun forDate(
-        date: LocalDate,
-        timeZone: TimeZone = TimeZone.currentSystemDefault(),
-    ): Result<Digest> = forWindow(
-        from = date.atStartOfDayIn(timeZone),
-        until = date.plus(1, DateTimeUnit.DAY).atStartOfDayIn(timeZone),
-        date = date,
-        generatedOn = date,
-    )
 
     private suspend fun forWindow(
         from: Instant,

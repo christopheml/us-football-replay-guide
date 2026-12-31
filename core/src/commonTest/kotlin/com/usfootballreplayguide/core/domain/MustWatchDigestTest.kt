@@ -122,7 +122,7 @@ class MustWatchDigestTest {
             preferences = InMemoryAppPreferences(
                 UserSettings(actionDigestMinimum = ActionDigestMinimum.ONE_STAR),
             ),
-        ).forDate(LocalDate(2025, 9, 21), timeZone).getOrThrow()
+        ).forYesterday(timeZone).getOrThrow()
 
         assertEquals(listOf("2", "3"), watchOnly.games.map { it.gameId })
         assertEquals("KC @ BUF", watchOnly.best?.matchup)
@@ -134,7 +134,7 @@ class MustWatchDigestTest {
             preferences = InMemoryAppPreferences(
                 UserSettings(actionDigestMinimum = ActionDigestMinimum.HIGHLIGHTS),
             ),
-        ).forDate(LocalDate(2025, 9, 21), timeZone).getOrThrow()
+        ).forYesterday(timeZone).getOrThrow()
 
         assertEquals(listOf("2", "3", "1"), withHighlights.games.map { it.gameId })
     }
@@ -146,7 +146,7 @@ class MustWatchDigestTest {
             preferences = InMemoryAppPreferences(
                 UserSettings(actionDigestMinimum = ActionDigestMinimum.HIGHLIGHTS),
             ),
-        ).forDate(LocalDate(2025, 9, 21), timeZone).getOrThrow()
+        ).forYesterday(timeZone).getOrThrow()
 
         assertEquals(
             listOf(
@@ -167,7 +167,7 @@ class MustWatchDigestTest {
             preferences = InMemoryAppPreferences(
                 UserSettings(actionDigestMinimum = ActionDigestMinimum.ONE_STAR),
             ),
-        ).forDate(LocalDate(2025, 9, 21), timeZone).getOrThrow()
+        ).forYesterday(timeZone).getOrThrow()
 
         assertTrue(digest.isEmpty)
         assertNull(digest.best)
@@ -213,7 +213,7 @@ class MustWatchDigestTest {
     fun `propagates repository failures so the worker can retry`() = runTest {
         val repository = FakeRepository(games, failure = RuntimeException("network down"))
         val digest = MustWatchDigest(repository, InMemoryAppPreferences())
-            .forDate(LocalDate(2025, 9, 21), timeZone)
+            .forYesterday(timeZone)
 
         assertTrue(digest.isFailure)
     }

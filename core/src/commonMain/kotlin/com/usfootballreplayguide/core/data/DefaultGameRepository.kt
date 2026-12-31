@@ -38,7 +38,6 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import kotlin.concurrent.Volatile
-import kotlin.math.abs
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
@@ -128,13 +127,7 @@ internal class DefaultGameRepository(
         }
 
     override suspend fun ratedGamesOn(from: Instant, until: Instant): Result<List<Game>> {
-        // Use the feed's live week only when querying near today; for historical windows, derive
-        // the anchor week from the window end so [anchor, previous] covers the full span.
-        val anchorWeek = if (abs((clock.now() - from).inWholeDays) <= NEAR_TODAY_DAYS) {
-            currentWeek()
-        } else {
-            SeasonCalendar.estimateWeek(until, SeasonCalendar.NflTimeZone)
-        }
+        val anchorWeek = currentWeek()
         // A 24-hour window never spans more than two schedule weeks (Thursday and Monday nights
         // belong to different ones), so looking at the anchor week and the previous one is enough.
         val candidateWeeks = listOfNotNull(anchorWeek, anchorWeek.previous()).distinct()
@@ -245,6 +238,5 @@ internal class DefaultGameRepository(
         val FINISHED_TTL = 12.hours
         val PARTIAL_RATING_TTL = 15.minutes
         val CURRENT_WEEK_TTL = 15.minutes
-        const val NEAR_TODAY_DAYS = 3L
     }
 }
