@@ -28,27 +28,14 @@ import kotlinx.serialization.Serializable
 /** Top-level manifest served at `<baseUrl>/index.json`. */
 @Serializable
 internal data class FeedIndexDto(
-    val schemaVersion: Int = 1,
     val generatedAt: String? = null,
-    val season: Int? = null,
     val currentWeek: SeasonWeek? = null,
-    val weeks: List<FeedWeekRefDto> = emptyList(),
-)
-
-@Serializable
-internal data class FeedWeekRefDto(
-    val year: Int,
-    val phase: String,
-    val number: Int,
-    val path: String,
 )
 
 /** Per-week payload served at `<baseUrl>/<year>/<PHASE>-<number>.json`. */
 @Serializable
 internal data class WeekFeedDto(
-    val schemaVersion: Int = 1,
     val generatedAt: String? = null,
-    val week: SeasonWeek? = null,
     val games: List<FeedGameEntryDto> = emptyList(),
 )
 

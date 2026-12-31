@@ -158,8 +158,6 @@ internal class KtorBytesFetcher(
         return result
     }
 
-    override fun close() = client.close()
-
     companion object {
         const val DEFAULT_MAX_BYTES = 2 * 1024 * 1024
         const val DEFAULT_MAX_REDIRECTS = 3

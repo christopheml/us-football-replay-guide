@@ -80,16 +80,13 @@ class NflverseFeedApiTest {
             client = createFeedHttpClient(engine),
             baseUrl = "https://example.github.io/replay/data/",
         )
-        api.use {
-            val index = it.index()
-            assertEquals(SeasonWeek(2025, SeasonPhase.REGULAR, 3), index.currentWeek)
-            assertEquals(2025, index.season)
+        val index = api.index()
+        assertEquals(SeasonWeek(2025, SeasonPhase.REGULAR, 3), index.currentWeek)
 
-            val weekFeed = it.week(SeasonWeek(2025, SeasonPhase.REGULAR, 3))
-            assertEquals(2, weekFeed.games.size)
-            assertNotNull(weekFeed.games[0].insights)
-            assertNull(weekFeed.games[1].insights)
-        }
+        val weekFeed = api.week(SeasonWeek(2025, SeasonPhase.REGULAR, 3))
+        assertEquals(2, weekFeed.games.size)
+        assertNotNull(weekFeed.games[0].insights)
+        assertNull(weekFeed.games[1].insights)
         assertEquals(
             listOf(
                 "https://example.github.io/replay/data/index.json",

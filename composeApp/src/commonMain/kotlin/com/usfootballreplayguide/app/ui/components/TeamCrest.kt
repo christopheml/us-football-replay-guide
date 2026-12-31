@@ -65,8 +65,7 @@ import kotlin.math.sqrt
 fun TeamCrest(team: Team, modifier: Modifier = Modifier, size: Dp = 50.dp) {
     val slotHeight = size * SLOT_HEIGHT_RATIO
     val isDarkSurface = LocalIsDarkTheme.current
-    val darkCandidate = team.darkLogoUrl?.takeIf { it.isNotBlank() }
-        ?: deriveEspnDarkLogoUrl(team.logoUrl)
+    val darkCandidate = deriveEspnDarkLogoUrl(team.logoUrl)
     val preferredDark = isDarkSurface && darkCandidate != null
     val primaryUrl = (if (preferredDark) darkCandidate else team.logoUrl)
         ?.takeIf { it.isNotBlank() }
@@ -161,8 +160,8 @@ private fun TeamAbbreviationBadge(team: Team, size: Dp) {
 }
 
 /**
- * ESPN's `/scoreboard` endpoint omits the dark-theme logo array, but the CDN hosts dark-surface
- * variants under `/500-dark/` alongside `/500/`.
+ * The feed only carries ESPN's light logo, but the CDN hosts dark-surface variants under
+ * `/500-dark/` alongside `/500/`.
  */
 private fun deriveEspnDarkLogoUrl(logoUrl: String?): String? {
     val url = logoUrl?.takeIf { it.isNotBlank() } ?: return null

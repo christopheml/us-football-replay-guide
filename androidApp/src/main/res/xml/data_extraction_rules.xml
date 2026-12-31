@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <data-extraction-rules>
     <cloud-backup>
-        <!-- Allowlist only user settings; caches (including legacy files/game-cache.json) are excluded. -->
+        <!-- Allowlist only user settings; caches are excluded. -->
         <include domain="file" path="datastore/settings.preferences_pb" />
     </cloud-backup>
     <device-transfer>

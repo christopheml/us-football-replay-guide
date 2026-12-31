@@ -46,7 +46,6 @@ class ScheduleViewModel(
         val selectedWeek: SeasonWeek? = null,
         val games: List<Game> = emptyList(),
         val loading: Boolean = true,
-        val ratingInProgress: Boolean = false,
         val failed: Boolean = false,
         val settings: UserSettings = UserSettings(),
     )
@@ -55,7 +54,6 @@ class ScheduleViewModel(
     val state: StateFlow<UiState> = _state.asStateFlow()
 
     private var loadJob: Job? = null
-    private var ratingJob: Job? = null
 
     init {
         viewModelScope.launch {
@@ -63,29 +61,17 @@ class ScheduleViewModel(
                 _state.update { it.copy(settings = settings) }
             }
         }
-        loadJob = viewModelScope.launch {
-            val current = repository.currentWeek()
-            _state.update {
-                it.copy(
-                    weeks = SeasonCalendar.weeksOf(current.year),
-                    currentWeek = current,
-                    selectedWeek = current,
-                )
-            }
-            load(current, refresh = false)
-        }
+        sync()
     }
 
     fun selectWeek(week: SeasonWeek) {
         if (week == _state.value.selectedWeek) return
         loadJob?.cancel()
-        ratingJob?.cancel()
         _state.update {
             it.copy(
                 selectedWeek = week,
                 games = emptyList(),
                 loading = true,
-                ratingInProgress = false,
                 failed = false,
             )
         }
@@ -95,8 +81,6 @@ class ScheduleViewModel(
     fun refresh() {
         val week = _state.value.selectedWeek ?: return
         loadJob?.cancel()
-        ratingJob?.cancel()
-        _state.update { it.copy(ratingInProgress = false) }
         loadJob = viewModelScope.launch { load(week, refresh = true) }
     }
 
@@ -108,16 +92,10 @@ class ScheduleViewModel(
         if (loadJob?.isActive == true) return
         loadJob = viewModelScope.launch {
             val current = repository.currentWeek()
-            val existingSelected = _state.value.selectedWeek
-            val targetWeek = existingSelected ?: current
-            _state.update { state ->
-                val weeks = if (state.weeks.isEmpty() || state.currentWeek?.year != current.year) {
-                    SeasonCalendar.weeksOf(current.year)
-                } else {
-                    state.weeks
-                }
-                state.copy(
-                    weeks = weeks,
+            val targetWeek = _state.value.selectedWeek ?: current
+            _state.update {
+                it.copy(
+                    weeks = SeasonCalendar.weeksOf(current.year),
                     currentWeek = current,
                     selectedWeek = targetWeek,
                 )
@@ -134,40 +112,12 @@ class ScheduleViewModel(
         result.fold(
             onSuccess = { games ->
                 _state.update { it.copy(games = games, loading = false, failed = false) }
-                rate(games, refresh)
             },
             onFailure = {
-                if (!silent || _state.value.games.isEmpty()) {
+                if (!silent) {
                     _state.update { it.copy(loading = false, failed = true) }
                 }
             },
         )
-    }
-
-    /** Ratings land one by one, so the list stays usable while the box scores are fetched. */
-    private fun rate(games: List<Game>, refresh: Boolean) {
-        ratingJob?.cancel()
-        val pending = games.filter { it.isRateable && (refresh || it.actionScore == null) }
-        if (pending.isEmpty()) {
-            _state.update { it.copy(ratingInProgress = false) }
-            return
-        }
-        _state.update { it.copy(ratingInProgress = true) }
-        ratingJob = viewModelScope.launch {
-            repository.rateWeek(pending, refresh) { rated ->
-                _state.update { state ->
-                    state.copy(
-                        games = state.games.map { game ->
-                            if (game.id == rated.gameId) {
-                                game.copy(actionScore = rated.actionScore)
-                            } else {
-                                game
-                            }
-                        },
-                    )
-                }
-            }
-            _state.update { it.copy(ratingInProgress = false) }
-        }
     }
 }

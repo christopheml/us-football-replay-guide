@@ -31,16 +31,12 @@ import com.usfootballreplayguide.core.model.SeasonWeek
 import com.usfootballreplayguide.core.model.actionGameComparator
 import com.usfootballreplayguide.core.scoring.ActionScoreCalculator
 import com.usfootballreplayguide.core.suspendRunCatching
-import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlin.concurrent.Volatile
-import kotlin.math.abs
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
@@ -52,7 +48,6 @@ internal class DefaultGameRepository(
     private val cache: GameDataCache,
     private val actionCalculator: ActionScoreCalculator = ActionScoreCalculator(),
     private val clock: Clock = Clock.System,
-    private val workDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : GameRepository {
 
     @Volatile
@@ -60,7 +55,7 @@ internal class DefaultGameRepository(
 
     override fun cachedCurrentWeek(): SeasonWeek? = cachedCurrentWeek?.first
 
-    override suspend fun currentWeek(): SeasonWeek = withContext(workDispatcher) {
+    override suspend fun currentWeek(): SeasonWeek = withContext(Dispatchers.Default) {
         val now = clock.now()
         cachedCurrentWeek?.let { (week, fetchedAt) ->
             val age = now - fetchedAt
@@ -69,7 +64,7 @@ internal class DefaultGameRepository(
         suspendRunCatching {
             val manifest = api.index()
             val fetchedAt = clock.now()
-            recordFeedMetadata(fetchedAt, manifest.generatedAt)
+            cache.putFeedMetadata(feedMetadataAt(fetchedAt, manifest.generatedAt))
             val week = manifest.currentWeek ?: error("no currentWeek in feed manifest")
             require(week.year > 0 && week.number > 0) { "invalid currentWeek $week" }
             week.also { cachedCurrentWeek = it to fetchedAt }
@@ -83,42 +78,31 @@ internal class DefaultGameRepository(
         week: SeasonWeek,
         refresh: Boolean,
         allowStaleFallback: Boolean,
-    ): Result<List<Game>> = withContext(workDispatcher) {
+    ): Result<List<Game>> = withContext(Dispatchers.Default) {
         val cached = cache.schedule(week)
         val ratings = if (!refresh && cached != null) cache.allRatings() else null
         if (!refresh && cached != null && ratings != null && cached.isFresh(ratings)) {
             return@withContext Result.success(cached.games.withRatings(ratings))
         }
         val fetched = suspendRunCatching {
-            val (games, weekRatings) = fetchAndCacheWeek(week)
-            games.map { game ->
-                val rated = weekRatings[game.id]
-                if (rated != null) game.copy(actionScore = rated.actionScore) else game
-            }.withCachedRatings()
+            fetchAndCacheWeek(week).first.withCachedRatings()
         }
-        if (fetched.isSuccess) return@withContext fetched
-        if (!allowStaleFallback) return@withContext fetched
+        if (fetched.isSuccess || !allowStaleFallback) return@withContext fetched
         // Stale data beats an empty screen; only fail when there is nothing to show.
         val stale = cached?.games?.withCachedRatings()
         if (stale != null) Result.success(stale) else fetched
     }
 
-    override suspend fun cachedGame(gameId: String): Game? = withContext(workDispatcher) {
-        val game = cache.game(gameId) ?: return@withContext null
-        val cachedRating = cache.rating(gameId)?.takeIf { it.isValid() }
-        if (cachedRating != null) {
-            game.copy(actionScore = cachedRating.actionScore)
-        } else {
-            game
-        }
+    override suspend fun cachedGame(gameId: String): Game? = withContext(Dispatchers.Default) {
+        cache.game(gameId)?.let { listOf(it).withCachedRatings().single() }
     }
 
     override suspend fun rating(game: Game, refresh: Boolean): Result<RatedGame> =
-        withContext(workDispatcher) {
+        withContext(Dispatchers.Default) {
             if (!refresh) {
                 cache.rating(game.id)?.takeIf { it.isValid() }?.let {
                     return@withContext Result.success(
-                        RatedGame(game.id, it.actionScore, it.insights),
+                        RatedGame(it.actionScore, it.insights),
                     )
                 }
             }
@@ -129,56 +113,8 @@ internal class DefaultGameRepository(
             }
         }
 
-    override suspend fun rateWeek(
-        games: List<Game>,
-        refresh: Boolean,
-        onRated: suspend (RatedGame) -> Unit,
-    ) {
-        val rateable = games.filter { it.isRateable }
-        if (rateable.isEmpty()) return
-        val callbackMutex = Mutex()
-        val byWeek = rateable.groupBy { it.week }
-
-        coroutineScope {
-            byWeek.map { (week, weekGames) ->
-                async(workDispatcher) {
-                    val pending = if (refresh) {
-                        weekGames
-                    } else {
-                        val cachedRatings = cache.allRatings()
-                        val remaining = mutableListOf<Game>()
-                        for (game in weekGames) {
-                            val cached = cachedRatings[game.id]?.takeIf { it.isValid() }
-                            if (cached != null) {
-                                val rated = RatedGame(game.id, cached.actionScore, cached.insights)
-                                callbackMutex.withLock { onRated(rated) }
-                            } else {
-                                remaining += game
-                            }
-                        }
-                        remaining
-                    }
-                    if (pending.isEmpty()) return@async
-                    val fetchedRatings = suspendRunCatching {
-                        fetchAndCacheWeek(week).second
-                    }.getOrNull() ?: return@async
-                    for (game in pending) {
-                        val rated = fetchedRatings[game.id] ?: continue
-                        callbackMutex.withLock { onRated(rated) }
-                    }
-                }
-            }.awaitAll()
-        }
-    }
-
     override suspend fun ratedGamesOn(from: Instant, until: Instant): Result<List<Game>> {
-        // Use the feed's live week only when querying near today; for historical windows, derive
-        // the anchor week from the window end so [anchor, previous] covers the full span.
-        val anchorWeek = if (abs((clock.now() - from).inWholeDays) <= NEAR_TODAY_DAYS) {
-            currentWeek()
-        } else {
-            SeasonCalendar.estimateWeek(until, SeasonCalendar.NflTimeZone)
-        }
+        val anchorWeek = currentWeek()
         // A 24-hour window never spans more than two schedule weeks (Thursday and Monday nights
         // belong to different ones), so looking at the anchor week and the previous one is enough.
         val candidateWeeks = listOfNotNull(anchorWeek, anchorWeek.previous()).distinct()
@@ -189,48 +125,28 @@ internal class DefaultGameRepository(
                     async { loadSchedule(candidate, refresh = false, allowStaleFallback = false) }
                 }.awaitAll()
             }
-            scheduleResults.firstOrNull { it.isFailure }?.let { failed ->
-                throw failed.exceptionOrNull()
-                    ?: IllegalStateException("Failed to load schedules for $from..$until")
-            }
             val games = scheduleResults
-                .flatMap { it.getOrElse { emptyList() } }
+                .flatMap { it.getOrThrow() }
                 .distinctBy { it.id }
                 .filter { it.kickoff >= from && it.kickoff < until && it.isRateable }
-
-            val rated = mutableMapOf<String, RatedGame>()
-            rateWeek(games) { rated[it.gameId] = it }
-            val ratedGames = games.map { game ->
-                val entry = rated[game.id]
-                if (entry != null) {
-                    game.copy(actionScore = entry.actionScore)
-                } else {
-                    game
-                }
-            }
-            val unrated = ratedGames.firstOrNull { it.actionScore == null }
+            val unrated = games.firstOrNull { it.actionScore == null }
             if (unrated != null) {
                 throw IllegalStateException("Game ${unrated.id} is final but has no rating yet")
             }
-            ratedGames.sortedWith(actionGameComparator())
+            games.sortedWith(actionGameComparator())
         }
     }
 
     override suspend fun feedMetadata(): FeedMetadata? =
-        withContext(workDispatcher) { cache.feedMetadata() }
+        withContext(Dispatchers.Default) { cache.feedMetadata() }
 
-    override fun close() = api.close()
-
-    private suspend fun recordFeedMetadata(fetchedAt: Instant, rawGeneratedAt: String?) {
+    private suspend fun feedMetadataAt(fetchedAt: Instant, rawGeneratedAt: String?): FeedMetadata {
         val parsedGeneratedAt = rawGeneratedAt?.let { raw ->
             runCatching { Instant.parse(raw) }.getOrNull()
         }
-        val existing = cache.feedMetadata()
-        cache.putFeedMetadata(
-            FeedMetadata(
-                fetchedAt = fetchedAt,
-                generatedAt = parsedGeneratedAt ?: existing?.generatedAt,
-            ),
+        return FeedMetadata(
+            fetchedAt = fetchedAt,
+            generatedAt = parsedGeneratedAt ?: cache.feedMetadata()?.generatedAt,
         )
     }
 
@@ -252,10 +168,9 @@ internal class DefaultGameRepository(
                 insights = insights,
                 fetchedAt = now,
             )
-            ratedById[entry.game.id] = RatedGame(entry.game.id, actionScore, insights)
+            ratedById[entry.game.id] = RatedGame(actionScore, insights)
         }
-        cache.putWeek(week, games, cachedRatings, now)
-        recordFeedMetadata(now, feed.generatedAt)
+        cache.putWeek(week, games, cachedRatings, now, feedMetadataAt(now, feed.generatedAt))
         return games to ratedById
     }
 
@@ -300,6 +215,5 @@ internal class DefaultGameRepository(
         val FINISHED_TTL = 12.hours
         val PARTIAL_RATING_TTL = 15.minutes
         val CURRENT_WEEK_TTL = 15.minutes
-        const val NEAR_TODAY_DAYS = 3L
     }
 }

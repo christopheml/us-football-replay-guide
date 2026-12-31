@@ -24,7 +24,6 @@ import com.usfootballreplayguide.core.data.DefaultGameRepository
 import com.usfootballreplayguide.core.data.GameRepository
 import com.usfootballreplayguide.core.data.RemoteBytesFetcher
 import com.usfootballreplayguide.core.data.cache.GameDataCache
-import com.usfootballreplayguide.core.data.cache.InMemoryGameDataCache
 import com.usfootballreplayguide.core.data.remote.KtorBytesFetcher
 import com.usfootballreplayguide.core.data.remote.NflverseFeedApi
 import com.usfootballreplayguide.core.data.remote.createAssetHttpClient
@@ -37,11 +36,10 @@ import com.usfootballreplayguide.core.data.remote.platformHttpEngine
  */
 object CoreFactory {
 
-    fun createGameRepository(cache: GameDataCache = InMemoryGameDataCache()): GameRepository =
-        DefaultGameRepository(
-            api = NflverseFeedApi(client = createFeedHttpClient(platformHttpEngine())),
-            cache = cache,
-        )
+    fun createGameRepository(cache: GameDataCache): GameRepository = DefaultGameRepository(
+        api = NflverseFeedApi(client = createFeedHttpClient(platformHttpEngine())),
+        cache = cache,
+    )
 
     fun createBytesFetcher(): RemoteBytesFetcher =
         KtorBytesFetcher(createAssetHttpClient(platformHttpEngine()))

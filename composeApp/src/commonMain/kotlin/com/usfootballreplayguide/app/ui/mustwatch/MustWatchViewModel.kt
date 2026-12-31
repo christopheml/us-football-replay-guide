@@ -38,8 +38,8 @@ import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
 
 /**
- * The shortlist: everything played over the past week, best first. This is the screen the morning
- * notification opens onto.
+ * The shortlist: everything played over the past week, ranked best first by the screen. This is
+ * the screen the morning notification opens onto.
  */
 class MustWatchViewModel(
     private val repository: GameRepository,
@@ -93,7 +93,7 @@ class MustWatchViewModel(
 
             val results = weeks.map { repository.schedule(it, refresh) }
             if (results.all { it.isFailure }) {
-                if (!silent || _state.value.games.isEmpty()) {
+                if (!silent) {
                     _state.update { it.copy(loading = false, failed = true) }
                 }
                 return@launch
@@ -105,36 +105,7 @@ class MustWatchViewModel(
                 .distinctBy { it.id }
                 .filter { it.isRateable && it.kickoff >= since }
 
-            if (games.isEmpty()) {
-                _state.update { it.copy(games = emptyList(), loading = false, failed = false) }
-                return@launch
-            }
-
-            _state.update {
-                it.copy(
-                    games = games.sortedByDescending { game -> game.kickoff },
-                    failed = false,
-                )
-            }
-
-            // Stay in the loading state until every rating has landed, otherwise the screen
-            // flashes "nothing to watch" while the box scores are still being fetched.
-            val pending = games.filter { refresh || it.actionScore == null }
-            if (pending.isNotEmpty()) {
-                repository.rateWeek(pending, refresh = refresh) { rated ->
-                    _state.update { state ->
-                        val updated = state.games.map { game ->
-                            if (game.id == rated.gameId) {
-                                game.copy(actionScore = rated.actionScore)
-                            } else {
-                                game
-                            }
-                        }
-                        state.copy(games = updated)
-                    }
-                }
-            }
-            _state.update { it.copy(loading = false) }
+            _state.update { it.copy(games = games, loading = false, failed = false) }
         }
     }
 

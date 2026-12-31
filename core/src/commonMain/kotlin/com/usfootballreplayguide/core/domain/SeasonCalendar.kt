@@ -27,6 +27,7 @@ import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.daysUntil
+import kotlinx.datetime.isoDayNumber
 import kotlinx.datetime.number
 import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
@@ -50,7 +51,7 @@ object SeasonCalendar {
      * The season labelled 2025 runs from September 2025 to February 2026. Between March and June
      * the most recent completed season is the interesting one.
      */
-    fun currentSeasonYear(now: Instant, timeZone: TimeZone = TimeZone.currentSystemDefault()): Int {
+    fun currentSeasonYear(now: Instant, timeZone: TimeZone): Int {
         val date = now.toLocalDateTime(timeZone).date
         return if (date.month.number >= 7) date.year else date.year - 1
     }
@@ -75,10 +76,7 @@ object SeasonCalendar {
      * Best guess of the week being played on [now]. Dates before the opener map to week 1, and
      * dates past week 18 map to the postseason rounds in order.
      */
-    fun estimateWeek(
-        now: Instant,
-        timeZone: TimeZone = TimeZone.currentSystemDefault(),
-    ): SeasonWeek {
+    fun estimateWeek(now: Instant, timeZone: TimeZone): SeasonWeek {
         val year = currentSeasonYear(now, timeZone)
         val today = now.toLocalDateTime(timeZone).date
         val opener = week1Kickoff(year)
@@ -115,6 +113,4 @@ object SeasonCalendar {
         val earliestProtected = previousWeek(currentWeek) ?: currentWeek
         return week >= earliestProtected
     }
-
-    private val DayOfWeek.isoDayNumber: Int get() = ordinal + 1
 }

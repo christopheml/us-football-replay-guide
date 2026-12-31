@@ -53,7 +53,6 @@ class SerializationCompatibilityTest {
             positivePoints = 72.0,
             negativePoints = 8.0,
             suspenseMultiplier = 1.38,
-            isBlowout = false,
             cappedByBlowout = false,
             positiveLines = listOf(
                 ActionScoreLine(ActionSignal.TOUCHDOWN, count = 6, points = 27.0),
@@ -82,7 +81,6 @@ class SerializationCompatibilityTest {
         val encodedRating = json.encodeToString(CachedRating.serializer(), rating)
         val decodedRating = json.decodeFromString(CachedRating.serializer(), encodedRating)
         assertEquals(rating, decodedRating)
-        assertEquals(64.0, decodedRating.actionScore.netBeforeSuspense)
 
         val schedule = CachedSchedule(
             games = listOf(
@@ -91,21 +89,17 @@ class SerializationCompatibilityTest {
                     week = SeasonWeek(2025, SeasonPhase.REGULAR, 3),
                     kickoff = Instant.parse("2025-09-21T20:05:00Z"),
                     home = Team(
-                        id = "26",
                         abbreviation = "SEA",
                         displayName = "Seattle Seahawks",
-                        shortName = "Seahawks",
                         record = "2-1",
                     ),
                     away = Team(
-                        id = "25",
                         abbreviation = "SF",
                         displayName = "San Francisco 49ers",
-                        shortName = "49ers",
                         record = "1-2",
                     ),
-                    status = GameStatus(state = GameState.FINAL, period = 4),
-                    result = GameResult(homeScore = 24, awayScore = 17, winnerTeamId = "26"),
+                    status = GameStatus(state = GameState.FINAL),
+                    result = GameResult(homeScore = 24, awayScore = 17),
                     actionScore = actionScore,
                 ),
             ),
@@ -147,7 +141,7 @@ class SerializationCompatibilityTest {
         val decoded = json.decodeFromString(CachedRating.serializer(), raw)
         assertEquals(CachedRating.CURRENT_SCHEMA_VERSION, decoded.schemaVersion)
         assertNull(decoded.fetchedAt)
-        assertEquals(60.0, decoded.actionScore.netBeforeSuspense)
+        assertEquals(74.0, decoded.actionScore.value)
         assertEquals(1, decoded.actionScore.positiveLines.size)
         assertNull(decoded.actionScore.positiveLines.single().franchise)
         assertEquals(emptyList(), decoded.actionScore.negativeLines)

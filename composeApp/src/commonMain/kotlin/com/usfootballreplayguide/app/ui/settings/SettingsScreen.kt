@@ -22,7 +22,6 @@ package com.usfootballreplayguide.app.ui.settings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -32,8 +31,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -64,6 +61,7 @@ import com.usfootballreplayguide.app.platform.RequestDigestPermission
 import com.usfootballreplayguide.app.ui.AppIcons
 import com.usfootballreplayguide.app.ui.Formatting
 import com.usfootballreplayguide.app.ui.Strings
+import com.usfootballreplayguide.app.ui.components.SectionCard
 import com.usfootballreplayguide.core.data.settings.ActionDigestMinimum
 import kotlin.math.roundToInt
 
@@ -102,7 +100,7 @@ fun SettingsScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            SettingCard {
+            SectionCard(spacing = 12.dp) {
                 SwitchRow(
                     title = Strings.settingsDigestTitle,
                     subtitle = Strings.settingsDigestSubtitle,
@@ -155,7 +153,7 @@ fun SettingsScreen(
                 }
             }
 
-            SettingCard {
+            SectionCard(spacing = 12.dp) {
                 Text(
                     text = Strings.settingsDataSourceTitle,
                     style = MaterialTheme.typography.titleMedium,
@@ -230,23 +228,6 @@ private fun MetadataRow(label: String, value: String) {
 }
 
 @Composable
-private fun SettingCard(content: @Composable ColumnScope.() -> Unit) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
-    ) {
-        Column(
-            modifier = Modifier.padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            content = content,
-        )
-    }
-}
-
-@Composable
 private fun SwitchRow(
     title: String,
     subtitle: String,
@@ -284,19 +265,11 @@ private fun LabelledSlider(
     steps: Int,
     onChange: (Float) -> Unit,
     onChangeFinished: () -> Unit,
-    subtitle: String? = null,
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
             Text(value, style = MaterialTheme.typography.titleMedium)
-        }
-        subtitle?.let {
-            Text(
-                text = it,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
         }
         Slider(
             value = position,

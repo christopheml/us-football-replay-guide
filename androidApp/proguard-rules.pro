@@ -21,7 +21,6 @@
 -keepclasseswithmembers class com.usfootballreplayguide.** {
     kotlinx.serialization.KSerializer serializer(...);
 }
--keep class com.usfootballreplayguide.core.data.remote.dto.FlexibleStringSerializer { *; }
 
 # Keep Ktor / OkHttp optional platform integrations quiet under R8 full mode.
 -dontwarn io.ktor.**

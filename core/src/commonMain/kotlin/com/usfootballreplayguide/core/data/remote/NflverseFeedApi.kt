@@ -50,7 +50,7 @@ import kotlinx.serialization.json.Json
 internal class NflverseFeedApi(
     private val client: HttpClient,
     private val baseUrl: String = DEFAULT_BASE_URL,
-) : AutoCloseable {
+) {
 
     private val normalizedBaseUrl = baseUrl.trimEnd('/')
 
@@ -60,8 +60,6 @@ internal class NflverseFeedApi(
     /** Schedule and pre-extracted play-by-play insights for one week. */
     suspend fun week(week: SeasonWeek): WeekFeedDto =
         client.get("$normalizedBaseUrl/${weekPath(week)}").body()
-
-    override fun close() = client.close()
 
     companion object {
         const val DEFAULT_BASE_URL =

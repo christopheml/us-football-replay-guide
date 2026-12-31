@@ -86,8 +86,7 @@ private const val TAB_MUST_WATCH = 1
 /** Root Compose entry point. */
 @Composable
 fun App(mustWatchTrigger: Int = 0) {
-    val logoLoader = if (AppServices.isInstalled) AppServices.graph.logoLoader else null
-    CompositionLocalProvider(LocalTeamLogoLoader provides logoLoader) {
+    CompositionLocalProvider(LocalTeamLogoLoader provides AppServices.graph.logoLoader) {
         ReplayGuideTheme {
             Surface(
                 modifier = Modifier.fillMaxSize(),

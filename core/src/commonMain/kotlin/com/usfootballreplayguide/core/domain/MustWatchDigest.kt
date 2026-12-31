@@ -23,16 +23,11 @@ package com.usfootballreplayguide.core.domain
 import com.usfootballreplayguide.core.data.GameRepository
 import com.usfootballreplayguide.core.data.settings.AppPreferences
 import com.usfootballreplayguide.core.model.ActionVerdict
-import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
-import kotlinx.datetime.atStartOfDayIn
-import kotlinx.datetime.minus
-import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
-import kotlin.time.Instant
 
 /**
  * Builds the "what was worth watching yesterday" list that the morning notification shows.
@@ -50,64 +45,29 @@ class MustWatchDigest(
         timeZone: TimeZone = TimeZone.currentSystemDefault(),
     ): Result<Digest> {
         val now = clock.now()
-        val today = now.toLocalDateTime(timeZone).date
-        val yesterday = today.minus(1, DateTimeUnit.DAY)
-        return forWindow(
-            from = now - 24.hours,
-            until = now,
-            date = yesterday,
-            generatedOn = today,
-        )
-    }
-
-    suspend fun forDate(
-        date: LocalDate,
-        timeZone: TimeZone = TimeZone.currentSystemDefault(),
-    ): Result<Digest> = forWindow(
-        from = date.atStartOfDayIn(timeZone),
-        until = date.plus(1, DateTimeUnit.DAY).atStartOfDayIn(timeZone),
-        date = date,
-        generatedOn = date,
-    )
-
-    private suspend fun forWindow(
-        from: Instant,
-        until: Instant,
-        date: LocalDate,
-        generatedOn: LocalDate,
-    ): Result<Digest> {
-        val settings = preferences.current()
-        return repository.ratedGamesOn(from, until).map { games ->
-            val picks = games
-                .filter { game ->
-                    game.actionScore?.verdict?.let {
-                        settings.actionDigestMinimum.matches(it)
-                    } == true
-                }
-                .mapNotNull { game ->
-                    val verdict = game.actionScore?.verdict ?: return@mapNotNull null
-                    Entry(gameId = game.id, matchup = game.matchup, verdict = verdict)
-                }
+        val minimum = preferences.current().actionDigestMinimum
+        return repository.ratedGamesOn(from = now - 24.hours, until = now).map { games ->
             Digest(
-                date = date,
-                generatedOn = generatedOn,
-                games = picks,
+                generatedOn = now.toLocalDateTime(timeZone).date,
+                games = games.mapNotNull { game ->
+                    game.actionScore?.verdict
+                        ?.takeIf(minimum::matches)
+                        ?.let { Entry(matchup = game.matchup, verdict = it) }
+                },
                 allGamesPlayed = games.size,
             )
         }
     }
 
     /** Spoiler-free projection of a rated game for notifications and summaries. */
-    data class Entry(val gameId: String, val matchup: String, val verdict: ActionVerdict)
+    data class Entry(val matchup: String, val verdict: ActionVerdict)
 
     data class Digest(
-        val date: LocalDate,
         val generatedOn: LocalDate,
         /** Games matching the user's minimum verdict, best first. Structurally spoiler-free. */
         val games: List<Entry>,
         val allGamesPlayed: Int,
     ) {
         val isEmpty: Boolean get() = games.isEmpty()
-        val best: Entry? get() = games.firstOrNull()
     }
 }

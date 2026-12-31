@@ -28,44 +28,34 @@ import kotlinx.serialization.Serializable
 import kotlin.time.Instant
 
 /**
- * Persistence contract for everything the app fetches. Implemented in memory here and backed by
+ * Persistence contract for everything the app fetches. Backed by
  * a file on Android, which keeps `core` free of any platform storage API.
  *
- * Rating a finished game costs one extra request per game, so a cache is what makes the season
- * view usable — a final score never changes, its rating never needs recomputing.
+ * A finished week never changes, so caching it lets the season view and the morning digest work
+ * offline and without refetching.
  */
 interface GameDataCache {
 
     suspend fun schedule(week: SeasonWeek): CachedSchedule?
 
-    suspend fun putSchedule(week: SeasonWeek, games: List<Game>, fetchedAt: Instant)
-
+    /** Stores a week and, when given, the feed [metadata] in the same write. */
     suspend fun putWeek(
         week: SeasonWeek,
         games: List<Game>,
         ratings: Map<String, CachedRating>,
         fetchedAt: Instant,
+        metadata: FeedMetadata? = null,
     )
 
     suspend fun game(gameId: String): Game?
 
     suspend fun rating(gameId: String): CachedRating?
 
-    suspend fun putRating(
-        gameId: String,
-        actionScore: ActionScore,
-        insights: GameInsights,
-        fetchedAt: Instant? = null,
-        schemaVersion: Int = CachedRating.CURRENT_SCHEMA_VERSION,
-    )
-
     suspend fun allRatings(): Map<String, CachedRating>
 
-    suspend fun feedMetadata(): FeedMetadata? = null
+    suspend fun feedMetadata(): FeedMetadata?
 
-    suspend fun putFeedMetadata(metadata: FeedMetadata) = Unit
-
-    suspend fun clear()
+    suspend fun putFeedMetadata(metadata: FeedMetadata)
 }
 
 @Serializable

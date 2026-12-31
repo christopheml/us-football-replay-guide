@@ -26,11 +26,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -58,14 +56,8 @@ import kotlin.time.Instant
  * the detail screen after reveal.
  */
 @Composable
-fun GameCard(
-    game: Game,
-    revealed: Boolean,
-    ratingInProgress: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    now: Instant = Clock.System.now(),
-) {
+fun GameCard(game: Game, revealed: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val now = Clock.System.now()
     Card(
         onClick = onClick,
         modifier = modifier.fillMaxWidth(),
@@ -83,11 +75,7 @@ fun GameCard(
                     TeamRow(game.away, game.result?.awayScore, revealed)
                     TeamRow(game.home, game.result?.homeScore, revealed)
                 }
-                RatingSlot(
-                    game = game,
-                    ratingInProgress = ratingInProgress,
-                    now = now,
-                )
+                RatingSlot(game = game, now = now)
             }
 
             HorizontalDivider(
@@ -145,7 +133,7 @@ private fun TeamRow(team: Team, score: Int?, revealed: Boolean) {
 }
 
 @Composable
-private fun RatingSlot(game: Game, ratingInProgress: Boolean, now: Instant) {
+private fun RatingSlot(game: Game, now: Instant) {
     val actionScore = game.actionScore
 
     Box(
@@ -154,11 +142,6 @@ private fun RatingSlot(game: Game, ratingInProgress: Boolean, now: Instant) {
     ) {
         when {
             actionScore != null -> VerdictIndicator(verdict = actionScore.verdict)
-
-            ratingInProgress && game.isRateable -> CircularProgressIndicator(
-                modifier = Modifier.size(24.dp),
-                strokeWidth = 2.dp,
-            )
 
             else -> {
                 val badgeLabel = when (game.effectiveState(now)) {

@@ -20,16 +20,13 @@
 
 package com.usfootballreplayguide.core.data.cache
 
-import com.usfootballreplayguide.core.model.ActionScore
 import com.usfootballreplayguide.core.model.Game
-import com.usfootballreplayguide.core.model.GameInsights
 import com.usfootballreplayguide.core.model.SeasonWeek
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlin.time.Instant
 
-/** Default in-memory cache, used by tests. */
-class InMemoryGameDataCache : GameDataCache {
+internal class InMemoryGameDataCache : GameDataCache {
 
     private val mutex = Mutex()
     private val schedules = mutableMapOf<SeasonWeek, CachedSchedule>()
@@ -40,19 +37,17 @@ class InMemoryGameDataCache : GameDataCache {
         schedules[week]
     }
 
-    override suspend fun putSchedule(week: SeasonWeek, games: List<Game>, fetchedAt: Instant) {
-        mutex.withLock { schedules[week] = CachedSchedule(games, fetchedAt) }
-    }
-
     override suspend fun putWeek(
         week: SeasonWeek,
         games: List<Game>,
         ratings: Map<String, CachedRating>,
         fetchedAt: Instant,
+        metadata: FeedMetadata?,
     ) {
         mutex.withLock {
             schedules[week] = CachedSchedule(games, fetchedAt)
             this.ratings.putAll(ratings)
+            if (metadata != null) this.metadata = metadata
         }
     }
 
@@ -64,23 +59,6 @@ class InMemoryGameDataCache : GameDataCache {
 
     override suspend fun rating(gameId: String): CachedRating? = mutex.withLock { ratings[gameId] }
 
-    override suspend fun putRating(
-        gameId: String,
-        actionScore: ActionScore,
-        insights: GameInsights,
-        fetchedAt: Instant?,
-        schemaVersion: Int,
-    ) {
-        mutex.withLock {
-            ratings[gameId] = CachedRating(
-                actionScore = actionScore,
-                insights = insights,
-                schemaVersion = schemaVersion,
-                fetchedAt = fetchedAt,
-            )
-        }
-    }
-
     override suspend fun allRatings(): Map<String, CachedRating> = mutex.withLock {
         ratings.toMap()
     }
@@ -89,13 +67,5 @@ class InMemoryGameDataCache : GameDataCache {
 
     override suspend fun putFeedMetadata(metadata: FeedMetadata) {
         mutex.withLock { this.metadata = metadata }
-    }
-
-    override suspend fun clear() {
-        mutex.withLock {
-            schedules.clear()
-            ratings.clear()
-            metadata = null
-        }
     }
 }

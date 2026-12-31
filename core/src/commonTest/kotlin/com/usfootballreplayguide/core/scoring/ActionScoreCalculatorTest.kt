@@ -23,9 +23,7 @@ package com.usfootballreplayguide.core.scoring
 import com.usfootballreplayguide.core.model.ActionSignal
 import com.usfootballreplayguide.core.model.ActionVerdict
 import com.usfootballreplayguide.core.model.GameInsights
-import com.usfootballreplayguide.core.model.PerformanceCategory
 import com.usfootballreplayguide.core.model.StandoutPerformance
-import com.usfootballreplayguide.core.text.Labels
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -105,7 +103,7 @@ class ActionScoreCalculatorTest {
             teamPunts = listOf(5, 5),
             teamPenalties = listOf(5, 5),
             standoutPerformances = listOf(
-                StandoutPerformance("Edge", "BAL", PerformanceCategory.DEFENSE, "3 SACKS", 0.9),
+                StandoutPerformance("Edge", "BAL", "3 SACKS"),
             ),
         )
 
@@ -113,9 +111,10 @@ class ActionScoreCalculatorTest {
         val battleScore = calculator.score(defensiveBattle)
 
         assertEquals(ActionVerdict.SKIP, slogScore.verdict)
-        assertTrue(slogScore.netBeforeSuspense < 0.0)
+        val slogNet = slogScore.positivePoints - slogScore.negativePoints
+        assertTrue(slogNet < 0.0)
         // A close awful game must never become more negative from the suspense multiplier.
-        assertEquals(slogScore.netBeforeSuspense, slogScore.value)
+        assertEquals(slogNet, slogScore.value)
         assertTrue(
             battleScore.verdict.isFullWatch,
             "expected full watch, got ${battleScore.verdict}",
@@ -146,22 +145,17 @@ class ActionScoreCalculatorTest {
                 StandoutPerformance(
                     "QB",
                     "BUF",
-                    PerformanceCategory.PASSING,
                     "340 YDS · 4 TD",
-                    0.9,
                 ),
                 StandoutPerformance(
                     "WR",
                     "BUF",
-                    PerformanceCategory.RECEIVING,
                     "140 YDS · 2 TD",
-                    0.8,
                 ),
             ),
         )
 
         val score = calculator.score(blowout)
-        assertTrue(score.isBlowout)
         assertTrue(score.cappedByBlowout)
         assertEquals(ActionVerdict.HIGHLIGHTS_ONLY, score.verdict)
     }
@@ -189,12 +183,12 @@ class ActionScoreCalculatorTest {
         )
 
         val score = calculator.score(garbageTime)
-        assertTrue(score.isBlowout)
+        assertTrue(calculator.isBlowout(garbageTime))
         assertEquals(ActionVerdict.HIGHLIGHTS_ONLY, score.verdict)
     }
 
     @Test
-    fun `maps star bands cleanly and exposes spoiler-free French verdicts`() {
+    fun `maps star bands cleanly`() {
         fun verdictForValue(target: Double): ActionVerdict {
             val fixed = ActionScoreCalculator(
                 ActionScoreConfig(
@@ -222,12 +216,6 @@ class ActionScoreCalculatorTest {
         assertEquals(ActionVerdict.WATCH_TWO_STARS, verdictForValue(77.0))
         assertEquals(ActionVerdict.WATCH_TWO_STARS, verdictForValue(84.9))
         assertEquals(ActionVerdict.WATCH_THREE_STARS, verdictForValue(85.0))
-
-        assertEquals("À voir ★", Labels.verdict(ActionVerdict.WATCH_ONE_STAR))
-        assertEquals("À voir ★★", Labels.verdict(ActionVerdict.WATCH_TWO_STARS))
-        assertEquals("À voir ★★★", Labels.verdict(ActionVerdict.WATCH_THREE_STARS))
-        assertEquals("Highlights uniquement", Labels.verdict(ActionVerdict.HIGHLIGHTS_ONLY))
-        assertEquals("À zapper", Labels.verdict(ActionVerdict.SKIP))
     }
 
     @Test
@@ -254,36 +242,33 @@ class ActionScoreCalculatorTest {
         val diff = calculator.score(enriched).positivePoints - calculator.score(base).positivePoints
         // 5.0 (safety) + 2.5 (50+ FG) + 3.0 (4th >2y) + 2.5 (4th stop) = 13.0
         assertTrue(abs(diff - 13.0) < 0.001, "expected +13.0, got $diff")
-        assertFalse(calculator.score(enriched).isBlowout)
+        assertFalse(calculator.isBlowout(enriched))
     }
 
     @Test
-    fun `guards against NaN and non-finite inputs without crashing or producing NaN`() {
-        val withNaN = GameInsights(
-            gameId = "nan-game",
-            totalPoints = 42,
-            finalMargin = -3,
-            touchdowns = 6,
-            bigPlays = 4,
-            explosivePlays = 8,
-            sacks = 5,
-            turnovers = 3,
-            competitiveQ4Fraction = Double.NaN,
-        )
-        val score = calculator.score(withNaN)
-        assertTrue(score.value.isFinite(), "score must stay finite, got ${score.value}")
-        assertTrue(score.suspenseMultiplier.isFinite())
-        assertFalse(score.isBlowout, "abs(-3) must not look like a blowout")
-        assertEquals(0.0, ramp(Double.NaN, 0.0, 10.0))
-        assertEquals(0.0, ramp(Double.POSITIVE_INFINITY, 0.0, 10.0))
+    fun `ramp maps values linearly and clamps at floor and ceiling`() {
+        assertEquals(0.0, ramp(-5, 0, 10))
+        assertEquals(0.5, ramp(5, 0, 10))
+        assertEquals(1.0, ramp(25, 0, 10))
+    }
 
-        val avg = WeightedAverage().apply {
-            add(0.5, Double.NaN)
-            add(-1.0, 0.8)
-            add(0.0, 0.8)
-            add(0.5, 0.6)
-        }
-        assertEquals(0.6, avg.valueOrNull())
+    @Test
+    fun `suspense renormalises its weights when Q4 win probability is missing`() {
+        val thriller = GameInsights(
+            gameId = "thriller",
+            totalPoints = 41,
+            finalMargin = 1,
+            wentToOvertime = true,
+            leadChanges = 6,
+            largestComeback = 17,
+            decidedLate = true,
+        )
+        fun multiplierFor(q4: Double?) =
+            calculator.score(thriller.copy(competitiveQ4Fraction = q4)).suspenseMultiplier
+
+        assertEquals(1.45, multiplierFor(null), absoluteTolerance = 1e-9)
+        // 0.85 + 0.60 * 0.65
+        assertEquals(1.24, multiplierFor(0.0), absoluteTolerance = 1e-9)
     }
 
     @Test
@@ -312,16 +297,16 @@ class ActionScoreCalculatorTest {
         val closeScore = calculator.score(sloppyClose)
 
         assertTrue(
-            blowoutScore.positivePoints >= ActionScoreConfig.Default.blowoutHighlightsPositiveFloor,
+            blowoutScore.positivePoints - blowoutScore.negativePoints <
+                ActionScoreConfig.Default.highlightsThreshold,
         )
-        assertTrue(blowoutScore.netBeforeSuspense < ActionScoreConfig.Default.highlightsThreshold)
         assertEquals(ActionVerdict.SKIP, blowoutScore.verdict)
         assertTrue(blowoutScore.verdict.priority >= closeScore.verdict.priority)
     }
 
     @Test
     fun `isBlowout respects exact margin and competitive Q4 boundaries`() {
-        fun blowoutFor(margin: Int, q4: Double?): Boolean = calculator.score(
+        fun blowoutFor(margin: Int, q4: Double?): Boolean = calculator.isBlowout(
             GameInsights(
                 gameId = "b-$margin-$q4",
                 totalPoints = 30,
@@ -329,7 +314,7 @@ class ActionScoreCalculatorTest {
                 touchdowns = 4,
                 competitiveQ4Fraction = q4,
             ),
-        ).isBlowout
+        )
 
         // Margin 16/17 with Q4 0.24/0.25 boundary.
         assertFalse(blowoutFor(16, 0.24))

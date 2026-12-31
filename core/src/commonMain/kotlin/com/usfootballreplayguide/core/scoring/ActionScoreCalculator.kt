@@ -57,7 +57,6 @@ data class ActionScoreConfig(
     val twoStarsThreshold: Double = 77.0,
     val threeStarsThreshold: Double = 85.0,
     val highlightsThreshold: Double = 50.0,
-    val blowoutHighlightsPositiveFloor: Double = 75.0,
 ) {
     companion object {
         val Default = ActionScoreConfig()
@@ -159,37 +158,26 @@ class ActionScoreCalculator(private val config: ActionScoreConfig = ActionScoreC
             }
         }
 
-        val positivePoints = positiveLines.sumOf { it.points }.takeIf { it.isFinite() } ?: 0.0
-        val negativePoints = negativeLines.sumOf { it.points }.takeIf { it.isFinite() } ?: 0.0
-        val netBeforeSuspense = (positivePoints - negativePoints).takeIf { it.isFinite() } ?: 0.0
+        val positivePoints = positiveLines.sumOf { it.points }
+        val negativePoints = negativeLines.sumOf { it.points }
+        val netBeforeSuspense = positivePoints - negativePoints
         val suspenseMultiplier = suspenseMultiplier(insights)
-            .takeIf { it.isFinite() } ?: config.minSuspenseMultiplier
         // Never multiply a negative net score: a close awful game should not become even more
         // negative for being close.
-        val value = (
-            if (netBeforeSuspense > 0.0) {
-                netBeforeSuspense * suspenseMultiplier
-            } else {
-                netBeforeSuspense
-            }
-            ).takeIf { it.isFinite() } ?: 0.0
+        val value = if (netBeforeSuspense > 0.0) {
+            netBeforeSuspense * suspenseMultiplier
+        } else {
+            netBeforeSuspense
+        }
 
-        val blowout = isBlowout(insights)
         val rawVerdict = when {
             value >= config.threeStarsThreshold -> ActionVerdict.WATCH_THREE_STARS
-
             value >= config.twoStarsThreshold -> ActionVerdict.WATCH_TWO_STARS
-
             value >= config.condensedThreshold -> ActionVerdict.WATCH_ONE_STAR
-
             value >= config.highlightsThreshold -> ActionVerdict.HIGHLIGHTS_ONLY
-
-            blowout && netBeforeSuspense >= config.blowoutHighlightsPositiveFloor ->
-                ActionVerdict.HIGHLIGHTS_ONLY
-
             else -> ActionVerdict.SKIP
         }
-        val cappedByBlowout = blowout && rawVerdict.isFullWatch
+        val cappedByBlowout = rawVerdict.isFullWatch && isBlowout(insights)
         val verdict = if (cappedByBlowout) ActionVerdict.HIGHLIGHTS_ONLY else rawVerdict
 
         return ActionScore(
@@ -198,7 +186,6 @@ class ActionScoreCalculator(private val config: ActionScoreConfig = ActionScoreC
             positivePoints = positivePoints,
             negativePoints = negativePoints,
             suspenseMultiplier = suspenseMultiplier,
-            isBlowout = blowout,
             cappedByBlowout = cappedByBlowout,
             positiveLines = positiveLines,
             negativeLines = negativeLines,
@@ -208,21 +195,24 @@ class ActionScoreCalculator(private val config: ActionScoreConfig = ActionScoreC
 
     private fun suspenseMultiplier(insights: GameInsights): Double {
         val margin = abs(insights.finalMargin)
-        val ratio = WeightedAverage().apply {
-            add(0.35, insights.competitiveQ4Fraction)
-            add(0.20, 1.0 - ramp(margin, 1, 17))
-            add(0.15, ramp(insights.leadChanges, 1, 6))
-            add(0.10, ramp(insights.largestComeback, 7, 17))
-            add(0.10, insights.decidedLate)
-            add(0.10, insights.wentToOvertime)
-        }.valueOrNull() ?: 0.0
+        // Without a Q4 win probability, the remaining weights are renormalised.
+        val components = listOfNotNull(
+            insights.competitiveQ4Fraction?.let { 0.35 to it.coerceIn(0.0, 1.0) },
+            0.20 to 1.0 - ramp(margin, 1, 17),
+            0.15 to ramp(insights.leadChanges, 1, 6),
+            0.10 to ramp(insights.largestComeback, 7, 17),
+            0.10 to if (insights.decidedLate) 1.0 else 0.0,
+            0.10 to if (insights.wentToOvertime) 1.0 else 0.0,
+        )
+        val ratio = components.sumOf { (weight, value) -> weight * value } /
+            components.sumOf { (weight, _) -> weight }
         return config.minSuspenseMultiplier +
             (config.maxSuspenseMultiplier - config.minSuspenseMultiplier) * ratio
     }
 
-    private fun isBlowout(insights: GameInsights): Boolean {
+    internal fun isBlowout(insights: GameInsights): Boolean {
         val margin = abs(insights.finalMargin)
-        val q4 = insights.competitiveQ4Fraction?.takeIf { it.isFinite() }?.coerceIn(0.0, 1.0)
+        val q4 = insights.competitiveQ4Fraction
         return if (q4 != null) {
             (margin >= 17 && q4 < 0.25) || (margin >= 10 && q4 < 0.10)
         } else {
@@ -230,6 +220,10 @@ class ActionScoreCalculator(private val config: ActionScoreConfig = ActionScoreC
         }
     }
 }
+
+/** Maps [value] onto 0.0..1.0, reaching 0 at or below [floor] and 1 at or above [ceiling]. */
+internal fun ramp(value: Int, floor: Int, ceiling: Int): Double =
+    ((value - floor).toDouble() / (ceiling - floor)).coerceIn(0.0, 1.0)
 
 internal fun diminishingSum(count: Int, schedule: List<Double>): Double {
     if (count <= 0 || schedule.isEmpty()) return 0.0

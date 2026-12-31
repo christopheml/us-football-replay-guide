@@ -29,7 +29,6 @@ import com.usfootballreplayguide.core.model.SeasonPhase
 import com.usfootballreplayguide.core.model.SeasonWeek
 import com.usfootballreplayguide.core.model.Team
 import com.usfootballreplayguide.core.model.actionGameComparator
-import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -40,40 +39,14 @@ import kotlin.time.Instant
 class SettingsAndModelTest {
 
     @Test
-    fun `in-memory preferences updates every field and clamps digest hour`() = runTest {
-        val prefs = InMemoryAppPreferences()
-        assertEquals(UserSettings(), prefs.current())
-
-        prefs.setDigestEnabled(false)
-        prefs.setDigestHour(27)
-        assertEquals(23, prefs.current().digestHour)
-        prefs.setDigestHour(-4)
-        assertEquals(0, prefs.current().digestHour)
-        prefs.setDigestHour(7)
-        prefs.setActionDigestMinimum(ActionDigestMinimum.THREE_STARS)
-        prefs.setLastDigestDate("2025-10-12")
-        prefs.reveal("g1")
-        prefs.reveal("g2")
-        prefs.hideAgain("g1")
-
-        val updated = prefs.current()
-        assertFalse(updated.digestEnabled)
-        assertEquals(7, updated.digestHour)
-        assertEquals(ActionDigestMinimum.THREE_STARS, updated.actionDigestMinimum)
-        assertEquals("2025-10-12", updated.lastDigestDate)
-        assertEquals(setOf("g2"), updated.revealedGameIds)
-        assertEquals(updated, prefs.settings.value)
-    }
-
-    @Test
     fun `UserSettings isRevealed hides recent weeks and auto-reveals older weeks`() {
         val currentWeek = SeasonWeek(2025, SeasonPhase.REGULAR, 5)
         fun stubGame(id: String, week: SeasonWeek) = Game(
             id = id,
             week = week,
             kickoff = Instant.parse("2025-10-05T17:00:00Z"),
-            home = Team("h", "SEA", "Seattle", "Seahawks"),
-            away = Team("a", "SF", "San Francisco", "49ers"),
+            home = Team("SEA", "Seattle"),
+            away = Team("SF", "San Francisco"),
             status = GameStatus(GameState.FINAL),
         )
 
@@ -118,8 +91,8 @@ class SettingsAndModelTest {
                 id = id,
                 week = week,
                 kickoff = Instant.parse(kickoff),
-                home = Team("h$id", "SEA", "Seattle", "Seahawks"),
-                away = Team("a$id", "SF", "San Francisco", "49ers"),
+                home = Team("SEA", "Seattle"),
+                away = Team("SF", "San Francisco"),
                 status = GameStatus(GameState.FINAL),
                 actionScore = verdict?.let {
                     ActionScore(
@@ -128,7 +101,6 @@ class SettingsAndModelTest {
                         positivePoints = score,
                         negativePoints = 0.0,
                         suspenseMultiplier = 1.0,
-                        isBlowout = false,
                         cappedByBlowout = false,
                     )
                 },
@@ -166,33 +138,14 @@ class SettingsAndModelTest {
     }
 
     @Test
-    fun `Team parses valid records and rejects malformed or hyphen-less strings`() {
-        fun team(record: String?) = Team("1", "SEA", "Seattle", "Seahawks", record = record)
-
-        assertEquals(3, team("3-1").wins)
-        assertEquals(1, team("3-1").losses)
-
-        assertEquals(10, team("10-6-1").wins)
-        assertEquals(6, team("10-6-1").losses)
-
-        assertEquals(4, team(" 4 - 2 ").wins)
-        assertEquals(2, team(" 4 - 2 ").losses)
-
-        for (bad in listOf(null, "", "3", "3-", "-2", "W-L", "3-abc")) {
-            assertNull(team(bad).wins, "expected null wins for '$bad'")
-            assertNull(team(bad).losses, "expected null losses for '$bad'")
-        }
-    }
-
-    @Test
     fun `Game effectiveState transitions from scheduled to in-progress then final after 4 hours`() {
         val kickoff = Instant.parse("2025-09-21T17:00:00Z")
         fun stubGame(state: GameState) = Game(
             id = "g1",
             week = SeasonWeek(2025, SeasonPhase.REGULAR, 3),
             kickoff = kickoff,
-            home = Team("1", "SEA", "Seattle Seahawks", "Seahawks"),
-            away = Team("2", "SF", "San Francisco 49ers", "49ers"),
+            home = Team("SEA", "Seattle Seahawks"),
+            away = Team("SF", "San Francisco 49ers"),
             status = GameStatus(state = state),
         )
 

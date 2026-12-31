@@ -87,7 +87,6 @@ class TeamLogoLoaderTest {
             fetchCount++
             return handler(url)
         }
-        override fun close() = Unit
     }
 
     @Test
@@ -101,28 +100,26 @@ class TeamLogoLoaderTest {
             workDispatcher = Dispatchers.Default,
             maxMemoryEntries = 2,
         )
-        loader.use {
-            val url1 = "https://a.espncdn.com/1.png"
-            val url2 = "https://a.espncdn.com/2.png"
-            val url3 = "https://a.espncdn.com/3.png"
+        val url1 = "https://a.espncdn.com/1.png"
+        val url2 = "https://a.espncdn.com/2.png"
+        val url3 = "https://a.espncdn.com/3.png"
 
-            assertNull(it.peek(url1))
-            val first = assertNotNull(it.load(url1))
-            assertSame(first, it.peek(url1))
-            assertSame(first, it.load(url1))
-            assertEquals(1, fetcher.fetchCount, "memory hit must not refetch")
+        assertNull(loader.peek(url1))
+        val first = assertNotNull(loader.load(url1))
+        assertSame(first, loader.peek(url1))
+        assertSame(first, loader.load(url1))
+        assertEquals(1, fetcher.fetchCount, "memory hit must not refetch")
 
-            // Evict url1 by loading url2 and url3 with maxMemoryEntries = 2.
-            assertNotNull(it.load(url2))
-            assertNotNull(it.load(url3))
-            assertNull(it.peek(url1), "eldest entry should be evicted from memory")
-            assertEquals(3, fetcher.fetchCount)
+        // Evict url1 by loading url2 and url3 with maxMemoryEntries = 2.
+        assertNotNull(loader.load(url2))
+        assertNotNull(loader.load(url3))
+        assertNull(loader.peek(url1), "eldest entry should be evicted from memory")
+        assertEquals(3, fetcher.fetchCount)
 
-            // Reloading url1 hits disk cache rather than the network.
-            assertNotNull(it.load(url1))
-            assertEquals(3, fetcher.fetchCount, "disk hit must not trigger network fetch")
-            assertNotNull(it.peek(url1))
-        }
+        // Reloading url1 hits disk cache rather than the network.
+        assertNotNull(loader.load(url1))
+        assertEquals(3, fetcher.fetchCount, "disk hit must not trigger network fetch")
+        assertNotNull(loader.peek(url1))
     }
 
     @Test
@@ -139,18 +136,16 @@ class TeamLogoLoaderTest {
             decode = { bytes, _ -> FakeImageBitmap(bytes.decodeToString()) },
             workDispatcher = Dispatchers.Default,
         )
-        loader.use {
-            val url = "https://a.espncdn.com/dedup.png"
-            val first = async { it.load(url) }
-            started.await()
-            val second = async { it.load(url) }
-            gate.complete(Unit)
+        val url = "https://a.espncdn.com/dedup.png"
+        val first = async { loader.load(url) }
+        started.await()
+        val second = async { loader.load(url) }
+        gate.complete(Unit)
 
-            val (b1, b2) = awaitAll(first, second)
-            assertNotNull(b1)
-            assertSame(b1, b2)
-            assertEquals(1, fetcher.fetchCount, "in-flight loads must share a single request")
-        }
+        val (b1, b2) = awaitAll(first, second)
+        assertNotNull(b1)
+        assertSame(b1, b2)
+        assertEquals(1, fetcher.fetchCount, "in-flight loads must share a single request")
     }
 
     @Test
@@ -173,22 +168,20 @@ class TeamLogoLoaderTest {
             decode = { bytes, _ -> FakeImageBitmap(bytes.decodeToString()) },
             workDispatcher = Dispatchers.Default,
         )
-        loader.use { logoLoader ->
-            val url = "https://a.espncdn.com/cancel.png"
-            val cancelledCaller = launch { logoLoader.load(url) }
-            firstStarted.await()
-            cancelledCaller.cancelAndJoin()
-            releaseFirst.complete(Unit)
+        val url = "https://a.espncdn.com/cancel.png"
+        val cancelledCaller = launch { loader.load(url) }
+        firstStarted.await()
+        cancelledCaller.cancelAndJoin()
+        releaseFirst.complete(Unit)
 
-            // Wait for the background deferred's NonCancellable cleanup to finish and retry cleanly.
-            var loaded: ImageBitmap? = null
-            repeat(5) {
-                loaded = logoLoader.load(url)
-                if (loaded != null) return@repeat
-                delay(10)
-            }
-            assertNotNull(loaded, "subsequent load must recover cleanly after caller cancellation")
+        // Wait for the background deferred's NonCancellable cleanup to finish and retry cleanly.
+        var loaded: ImageBitmap? = null
+        repeat(5) {
+            loaded = loader.load(url)
+            if (loaded != null) return@repeat
+            delay(10)
         }
+        assertNotNull(loaded, "subsequent load must recover cleanly after caller cancellation")
     }
 
     @Test
@@ -210,13 +203,11 @@ class TeamLogoLoaderTest {
             decode = { bytes, _ -> FakeImageBitmap(bytes.decodeToString()) },
             workDispatcher = Dispatchers.Default,
         )
-        loader.use {
-            val results = (1..16).map { index ->
-                async { it.load("https://a.espncdn.com/team-$index.png") }
-            }.awaitAll()
+        val results = (1..16).map { index ->
+            async { loader.load("https://a.espncdn.com/team-$index.png") }
+        }.awaitAll()
 
-            assertEquals(16, results.filterNotNull().size)
-            assertTrue(maxActive in 1..6, "expected max concurrent loads <= 6, got $maxActive")
-        }
+        assertEquals(16, results.filterNotNull().size)
+        assertTrue(maxActive in 1..6, "expected max concurrent loads <= 6, got $maxActive")
     }
 }

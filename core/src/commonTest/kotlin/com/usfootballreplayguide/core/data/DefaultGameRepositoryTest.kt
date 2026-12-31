@@ -43,9 +43,7 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.yield
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.serialization.json.Json
@@ -127,6 +125,7 @@ class DefaultGameRepositoryTest {
         assertEquals(2, first.size)
         assertEquals(first.map { it.id }, second.map { it.id })
         assertNotNull(first.first { it.isRateable }.actionScore)
+        assertNull(first.first { !it.isRateable }.actionScore)
         assertEquals(1, backend.weekCalls, "the second read should not hit the network")
     }
 
@@ -184,20 +183,6 @@ class DefaultGameRepositoryTest {
         }
 
     @Test
-    fun `rates only the finished games of a week`() = runTest {
-        val backend = Backend()
-        val repository = repository(backend)
-        val games = repository.schedule(week).getOrThrow()
-
-        val rated = mutableListOf<RatedGame>()
-        repository.rateWeek(games) { rated += it }
-
-        assertEquals(1, rated.size, "the upcoming game must not be rated")
-        assertEquals("2025_03_SF_SEA", rated.single().gameId)
-        assertEquals(1, backend.weekCalls, "cached ratings from schedule should avoid refetches")
-    }
-
-    @Test
     fun `collects the rated games in a given window`() = runTest {
         val backend = Backend()
         val repository = repository(backend)
@@ -230,9 +215,8 @@ class DefaultGameRepositoryTest {
         ).forYesterday(paris).getOrThrow()
 
         assertEquals(LocalDate(2025, 9, 22), digest.generatedOn)
-        assertEquals(LocalDate(2025, 9, 21), digest.date)
         assertEquals(1, digest.allGamesPlayed)
-        assertEquals(listOf("2025_03_SF_SEA"), digest.games.map { it.gameId })
+        assertEquals(listOf("SF @ SEA"), digest.games.map { it.matchup })
     }
 
     @Test
@@ -358,34 +342,6 @@ class DefaultGameRepositoryTest {
     }
 
     @Test
-    fun `rateWeek serializes onRated callbacks across concurrent weeks`() = runTest {
-        val backend = Backend()
-        val repo = repository(backend)
-        val template = repo.schedule(week).getOrThrow().first { it.isRateable }
-        val manyGames = (1..6).map { index ->
-            template.copy(week = SeasonWeek(2025, SeasonPhase.REGULAR, index))
-        }
-
-        var activeCallbacks = 0
-        var maxConcurrentCallbacks = 0
-        var count = 0
-
-        repo.rateWeek(manyGames, refresh = true) {
-            activeCallbacks++
-            if (activeCallbacks > maxConcurrentCallbacks) {
-                maxConcurrentCallbacks = activeCallbacks
-            }
-            yield()
-            delay(1)
-            count++
-            activeCallbacks--
-        }
-
-        assertEquals(6, count)
-        assertEquals(1, maxConcurrentCallbacks, "onRated must never overlap concurrently")
-    }
-
-    @Test
     fun `expires live schedules after TTL and handles backward clock skew`() = runTest {
         val clock = MutableClock(Instant.parse("2025-09-21T20:00:00Z"))
         val backend = Backend()
@@ -436,13 +392,13 @@ class DefaultGameRepositoryTest {
         assertEquals(1, backend.weekCalls)
 
         // Overwrite with an outdated schema version.
-        cache.putRating(
-            gameId = game.id,
+        val outdated = CachedRating(
             actionScore = first.actionScore,
             insights = first.insights,
-            fetchedAt = clock.current,
             schemaVersion = CachedRating.CURRENT_SCHEMA_VERSION - 1,
+            fetchedAt = clock.current,
         )
+        cache.putWeek(week, listOf(game), mapOf(game.id to outdated), clock.current)
 
         repo.rating(game).getOrThrow()
         assertEquals(2, backend.weekCalls, "outdated schemaVersion must trigger a recompute")
@@ -459,12 +415,12 @@ class DefaultGameRepositoryTest {
         assertEquals(1, backend.weekCalls)
 
         // Simulate a partial rating cached right after the final whistle.
-        cache.putRating(
-            gameId = game.id,
+        val partial = CachedRating(
             actionScore = first.actionScore.copy(missingSignals = listOf(ActionSignal.PUNTS)),
             insights = first.insights,
             fetchedAt = clock.current,
         )
+        cache.putWeek(week, listOf(game), mapOf(game.id to partial), clock.current)
 
         // Within 15-minute partial TTL: still reused.
         clock.current += 10.minutes
@@ -496,11 +452,9 @@ class DefaultGameRepositoryTest {
             api = NflverseFeedApi(createFeedHttpClient(engine)),
             cache = InMemoryGameDataCache(),
         )
-        repo.use {
-            val games = it.schedule(week).getOrThrow()
-            assertEquals(2, games.size)
-            assertEquals(2, attempts)
-        }
+        val games = repo.schedule(week).getOrThrow()
+        assertEquals(2, games.size)
+        assertEquals(2, attempts)
     }
 
     @Test
@@ -514,10 +468,8 @@ class DefaultGameRepositoryTest {
             api = NflverseFeedApi(createFeedHttpClient(engine)),
             cache = InMemoryGameDataCache(),
         )
-        repo.use {
-            assertTrue(it.schedule(week).isFailure)
-            assertEquals(1, attempts)
-        }
+        assertTrue(repo.schedule(week).isFailure)
+        assertEquals(1, attempts)
     }
 
     @Test

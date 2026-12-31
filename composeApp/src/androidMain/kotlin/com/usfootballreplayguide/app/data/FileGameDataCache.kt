@@ -24,9 +24,7 @@ import com.usfootballreplayguide.core.data.cache.CachedRating
 import com.usfootballreplayguide.core.data.cache.CachedSchedule
 import com.usfootballreplayguide.core.data.cache.FeedMetadata
 import com.usfootballreplayguide.core.data.cache.GameDataCache
-import com.usfootballreplayguide.core.model.ActionScore
 import com.usfootballreplayguide.core.model.Game
-import com.usfootballreplayguide.core.model.GameInsights
 import com.usfootballreplayguide.core.model.SeasonWeek
 import com.usfootballreplayguide.core.suspendRunCatching
 import kotlinx.coroutines.Dispatchers
@@ -37,10 +35,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
-import java.io.FileOutputStream
-import java.nio.file.AtomicMoveNotSupportedException
-import java.nio.file.Files
-import java.nio.file.StandardCopyOption
 import kotlin.time.Instant
 
 /**
@@ -66,27 +60,12 @@ class FileGameDataCache(private val file: File) : GameDataCache {
     override suspend fun schedule(week: SeasonWeek): CachedSchedule? =
         mutex.withLock { load().schedules[week.key()] }
 
-    override suspend fun putSchedule(week: SeasonWeek, games: List<Game>, fetchedAt: Instant) {
-        mutex.withLock {
-            val current = load()
-            save(
-                current.copy(
-                    schedules = current.schedules + (
-                        week.key() to CachedSchedule(
-                            games,
-                            fetchedAt,
-                        )
-                        ),
-                ),
-            )
-        }
-    }
-
     override suspend fun putWeek(
         week: SeasonWeek,
         games: List<Game>,
         ratings: Map<String, CachedRating>,
         fetchedAt: Instant,
+        metadata: FeedMetadata?,
     ) {
         mutex.withLock {
             val current = load()
@@ -99,6 +78,7 @@ class FileGameDataCache(private val file: File) : GameDataCache {
                         )
                         ),
                     ratings = current.ratings + ratings,
+                    metadata = metadata ?: current.metadata,
                 ),
             )
         }
@@ -113,30 +93,6 @@ class FileGameDataCache(private val file: File) : GameDataCache {
     override suspend fun rating(gameId: String): CachedRating? =
         mutex.withLock { load().ratings[gameId] }
 
-    override suspend fun putRating(
-        gameId: String,
-        actionScore: ActionScore,
-        insights: GameInsights,
-        fetchedAt: Instant?,
-        schemaVersion: Int,
-    ) {
-        mutex.withLock {
-            val current = load()
-            save(
-                current.copy(
-                    ratings = current.ratings + (
-                        gameId to CachedRating(
-                            actionScore = actionScore,
-                            insights = insights,
-                            schemaVersion = schemaVersion,
-                            fetchedAt = fetchedAt,
-                        )
-                        ),
-                ),
-            )
-        }
-    }
-
     override suspend fun allRatings(): Map<String, CachedRating> = mutex.withLock { load().ratings }
 
     override suspend fun feedMetadata(): FeedMetadata? = mutex.withLock {
@@ -150,13 +106,6 @@ class FileGameDataCache(private val file: File) : GameDataCache {
         mutex.withLock {
             val current = load()
             save(current.copy(metadata = metadata))
-        }
-    }
-
-    override suspend fun clear() {
-        mutex.withLock {
-            snapshot = Snapshot()
-            withContext(Dispatchers.IO) { file.delete() }
         }
     }
 
@@ -184,63 +133,17 @@ class FileGameDataCache(private val file: File) : GameDataCache {
         snapshot = pruned
         val encoded = json.encodeToString(Snapshot.serializer(), pruned).encodeToByteArray()
         withContext(NonCancellable + Dispatchers.IO) {
-            suspendRunCatching {
-                val parent = file.parentFile ?: File(".")
-                parent.mkdirs()
-                val tmp = File.createTempFile("game-cache-", ".tmp", parent)
-                try {
-                    FileOutputStream(tmp).use { stream ->
-                        stream.write(encoded)
-                        stream.fd.sync()
-                    }
-                    try {
-                        Files.move(
-                            tmp.toPath(),
-                            file.toPath(),
-                            StandardCopyOption.ATOMIC_MOVE,
-                            StandardCopyOption.REPLACE_EXISTING,
-                        )
-                    } catch (_: AtomicMoveNotSupportedException) {
-                        Files.move(
-                            tmp.toPath(),
-                            file.toPath(),
-                            StandardCopyOption.REPLACE_EXISTING,
-                        )
-                    }
-                } finally {
-                    if (tmp.exists()) tmp.delete()
-                }
-            }
+            suspendRunCatching { file.writeAtomically(encoded, sync = true) }
         }
     }
 
+    /** Week keys and nflverse game ids both start with the four-digit season. */
     private fun Snapshot.pruneOlderSeasons(): Snapshot {
-        val latestSeason = schedules.keys
-            .mapNotNull { it.substringBefore('-').toIntOrNull() }
-            .maxOrNull() ?: return this
-        val keptSchedules = schedules.filterKeys { key ->
-            val year = key.substringBefore('-').toIntOrNull()
-            year == null || year >= latestSeason
-        }
-        if (keptSchedules.size == schedules.size) {
-            val keptRatings = ratings.filterKeys { !it.isFromOlderSeason(latestSeason) }
-            return if (keptRatings.size == ratings.size) this else copy(ratings = keptRatings)
-        }
-        val droppedGameIds = schedules
-            .filterKeys { it !in keptSchedules }
-            .values
-            .flatMap { cached -> cached.games.map { it.id } }
-            .toSet()
-        val keptRatings = ratings.filterKeys { gameId ->
-            gameId !in droppedGameIds && !gameId.isFromOlderSeason(latestSeason)
-        }
-        return Snapshot(schedules = keptSchedules, ratings = keptRatings, metadata = metadata)
-    }
-
-    private fun String.isFromOlderSeason(latestSeason: Int): Boolean {
-        if ('_' !in this) return false
-        val year = substringBefore('_').toIntOrNull() ?: return false
-        return year in 1900..3000 && year < latestSeason
+        val latestSeason = schedules.keys.maxOfOrNull { it.take(4) } ?: return this
+        return copy(
+            schedules = schedules.filterKeys { it.take(4) >= latestSeason },
+            ratings = ratings.filterKeys { it.take(4) >= latestSeason },
+        )
     }
 
     private fun SeasonWeek.key(): String = "$year-${phase.name}-$number"

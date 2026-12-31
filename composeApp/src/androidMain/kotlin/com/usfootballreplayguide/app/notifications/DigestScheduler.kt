@@ -25,6 +25,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
@@ -36,6 +37,7 @@ import com.usfootballreplayguide.app.ui.settings.MIN_DIGEST_HOUR
 import com.usfootballreplayguide.core.data.settings.UserSettings
 import com.usfootballreplayguide.core.domain.DigestTiming
 import kotlinx.datetime.TimeZone
+import java.util.concurrent.TimeUnit
 import kotlin.time.Clock
 
 /**
@@ -89,6 +91,8 @@ object DigestScheduler {
     fun enqueueRun(context: Context) {
         val request = OneTimeWorkRequestBuilder<DigestWorker>()
             .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+            // Retries wait for the next feed publish when a night game's play-by-play is late.
+            .setBackoffCriteria(BackoffPolicy.LINEAR, 1, TimeUnit.HOURS)
             .setConstraints(
                 Constraints.Builder()
                     .setRequiredNetworkType(NetworkType.CONNECTED)

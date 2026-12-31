@@ -57,10 +57,10 @@ class FileGameDataCacheTest {
         id = id,
         week = week,
         kickoff = Instant.parse("2025-09-21T20:05:00Z"),
-        home = Team("26", "SEA", "Seattle Seahawks", "Seahawks", record = "2-1"),
-        away = Team("25", "SF", "San Francisco 49ers", "49ers", record = "1-2"),
-        status = GameStatus(GameState.FINAL, period = 4),
-        result = GameResult(24, 17, "26"),
+        home = Team("SEA", "Seattle Seahawks", record = "2-1"),
+        away = Team("SF", "San Francisco 49ers", record = "1-2"),
+        status = GameStatus(GameState.FINAL),
+        result = GameResult(24, 17),
     )
 
     private fun sampleScore() = ActionScore(
@@ -69,7 +69,6 @@ class FileGameDataCacheTest {
         positivePoints = 70.0,
         negativePoints = 5.0,
         suspenseMultiplier = 1.27,
-        isBlowout = false,
         cappedByBlowout = false,
         positiveLines = listOf(ActionScoreLine(ActionSignal.TOUCHDOWN, 5, 24.0)),
         negativeLines = listOf(ActionScoreLine(ActionSignal.PUNTS, 2, 5.0, franchise = 3)),
@@ -100,8 +99,8 @@ class FileGameDataCacheTest {
             val score = sampleScore()
             val insights = sampleInsights()
 
-            writer.putSchedule(week, listOf(game), fetchedAt)
-            writer.putRating(game.id, score, insights, fetchedAt)
+            val rating = CachedRating(score, insights, fetchedAt = fetchedAt)
+            writer.putWeek(week, listOf(game), mapOf(game.id to rating), fetchedAt)
 
             // No temporary files should remain after atomic rename.
             val tmpFiles = dir.listFiles()?.filter { it.name.endsWith(".tmp") }.orEmpty()
@@ -117,11 +116,6 @@ class FileGameDataCacheTest {
             assertEquals(score, restoredRating.actionScore)
             assertEquals(insights, restoredRating.insights)
             assertEquals(1, reader.allRatings().size)
-
-            reader.clear()
-            assertNull(reader.schedule(week))
-            assertNull(reader.rating(game.id))
-            assertTrue(!file.exists())
         }
 
     @Test
@@ -135,7 +129,7 @@ class FileGameDataCacheTest {
             assertTrue(cache.allRatings().isEmpty())
 
             val game = sampleGame()
-            cache.putSchedule(week, listOf(game), fetchedAt)
+            cache.putWeek(week, listOf(game), emptyMap(), fetchedAt)
             assertEquals(listOf(game), FileGameDataCache(file).schedule(week)?.games)
         }
 
@@ -145,8 +139,8 @@ class FileGameDataCacheTest {
             val file = File(dir, "game-cache.json")
             val initial = FileGameDataCache(file)
             val game = sampleGame()
-            initial.putSchedule(week, listOf(game), fetchedAt)
-            initial.putRating(game.id, sampleScore(), sampleInsights(), fetchedAt)
+            val rating = CachedRating(sampleScore(), sampleInsights(), fetchedAt = fetchedAt)
+            initial.putWeek(week, listOf(game), mapOf(game.id to rating), fetchedAt)
 
             val freshReader = FileGameDataCache(file)
             val cancelledJob = Job().apply { cancel(CancellationException("caller cancelled")) }
@@ -218,7 +212,7 @@ class FileGameDataCacheTest {
         withTempDir { dir ->
             val file = File(dir, "game-cache.json")
             val writer = FileGameDataCache(file)
-            writer.putSchedule(week, listOf(sampleGame()), fetchedAt)
+            writer.putWeek(week, listOf(sampleGame()), emptyMap(), fetchedAt)
 
             val legacyReader = FileGameDataCache(file)
             assertEquals(
@@ -232,5 +226,9 @@ class FileGameDataCacheTest {
 
             val reader = FileGameDataCache(file)
             assertEquals(updated, reader.feedMetadata())
+
+            val fromWeek = updated.copy(generatedAt = Instant.parse("2025-09-22T06:00:00Z"))
+            writer.putWeek(week, listOf(sampleGame()), emptyMap(), fetchedAt, fromWeek)
+            assertEquals(fromWeek, FileGameDataCache(file).feedMetadata())
         }
 }

@@ -62,7 +62,6 @@ LONG_FOURTH_DOWN_MIN_YARDS = 2
 BIG_PLAY_YARDS = 30
 EXPLOSIVE_PLAY_YARDS = 20
 FINAL_MINUTES_SECONDS = 120
-IN_PROGRESS_WINDOW = timedelta(hours=4)
 
 
 def current_nfl_season(now_utc: datetime) -> int:
@@ -95,10 +94,6 @@ def estimate_week(now_utc: datetime) -> dict[str, Any]:
 
 def week_path(year: int, phase: str, number: int) -> str:
     return f"{year}/{PHASE_CODE[phase]}-{number}.json"
-
-
-def week_sort_key(week: dict[str, Any]) -> tuple[int, int, int]:
-    return (int(week["year"]), PHASE_ORDER[week["phase"]], int(week["number"]))
 
 
 def normalize_team_abbr(raw: Any) -> str:
@@ -138,8 +133,6 @@ def build_season_feed(
 
     for row in season_games:
         week = _schedule_week(row)
-        if week is None:
-            continue
         game_id = _clean_str(row.get("game_id"))
         if not game_id:
             continue
@@ -168,11 +161,7 @@ def build_season_feed(
         )
 
         if is_final:
-            status = {
-                "state": "FINAL",
-                "period": max(5, max_qtr) if went_to_overtime else 4,
-                "wentToOvertime": went_to_overtime,
-            }
+            status = {"state": "FINAL", "wentToOvertime": went_to_overtime}
             winner_id = (
                 home_abbr if home_score > away_score
                 else (away_abbr if away_score > home_score else None)
@@ -182,11 +171,9 @@ def build_season_feed(
                 "awayScore": away_score,
                 "winnerTeamId": winner_id,
             }
-        elif kickoff_utc <= now < kickoff_utc + IN_PROGRESS_WINDOW:
-            status = {"state": "IN_PROGRESS", "period": 0, "wentToOvertime": False}
-            result = None
         else:
-            status = {"state": "SCHEDULED", "period": 0, "wentToOvertime": False}
+            # The app derives "in progress" from the kickoff time itself.
+            status = {"state": "SCHEDULED", "wentToOvertime": False}
             result = None
 
         home_meta = teams_by_abbr.get(home_abbr, {})
@@ -226,7 +213,6 @@ def build_season_feed(
                 home_score=home_score,
                 away_score=away_score,
                 went_to_overtime=went_to_overtime,
-                is_postseason=week["phase"] == "POSTSEASON",
                 pbp_rows=game_pbp,
                 player_stat_rows=game_player_rows,
             )
@@ -276,7 +262,6 @@ def extract_game_insights(
     home_score: int,
     away_score: int,
     went_to_overtime: bool,
-    is_postseason: bool,
     pbp_rows: list[dict[str, Any]],
     player_stat_rows: list[dict[str, Any]] = (),
 ) -> dict[str, Any]:
@@ -397,7 +382,6 @@ def extract_game_insights(
         "turnovers": turnovers,
         "sacks": sacks,
         "standoutPerformances": standouts,
-        "isPostseason": is_postseason,
         "teamPenalties": [home_penalties, away_penalties],
         "teamPunts": [home_punts, away_punts],
         "passesDefended": passes_defended,
@@ -552,7 +536,7 @@ def _extract_standouts_from_player_stats(
         )
         if attempts > 0:
             rtg = passer_rating(completions, attempts, pass_yards, pass_tds, pass_ints)
-            if attempts >= MIN_PASSING_ATTEMPTS and rtg is not None:
+            if attempts >= MIN_PASSING_ATTEMPTS:
                 best_rtg = rtg if best_rtg is None else max(best_rtg, rtg)
             perf = _passing_performance(name, team, pass_yards, pass_tds, pass_ints, attempts, rtg)
             if perf is not None:
@@ -666,7 +650,7 @@ def _extract_standouts_from_pbp(
 
     for (name, team), st in passing.items():
         rtg = passer_rating(st["comp"], st["att"], st["yds"], st["tds"], st["ints"])
-        if st["att"] >= MIN_PASSING_ATTEMPTS and rtg is not None:
+        if st["att"] >= MIN_PASSING_ATTEMPTS:
             best_rtg = rtg if best_rtg is None else max(best_rtg, rtg)
         perf = _passing_performance(name, team, st["yds"], st["tds"], st["ints"], st["att"], rtg)
         if perf is not None:
@@ -704,27 +688,26 @@ def _passing_performance(
     tds: int,
     ints: int,
     attempts: int,
-    rtg: float | None,
+    rtg: float,
 ) -> dict[str, Any] | None:
     standout = (
         yards >= 300
         or tds >= 3
-        or (rtg is not None and rtg >= 115.0 and attempts >= MIN_PASSING_ATTEMPTS)
+        or (rtg >= 115.0 and attempts >= MIN_PASSING_ATTEMPTS)
     )
     if not standout or ints >= 3:
         return None
     quality = (
         0.4 * _ramp(yards, 250.0, 400.0)
         + 0.4 * _ramp(tds, 2.0, 5.0)
-        + 0.2 * (_ramp(rtg, 90.0, 150.0) if rtg is not None else 0.0)
+        + 0.2 * _ramp(rtg, 90.0, 150.0)
     )
     parts = [f"{yards} YDS"]
     if tds > 0:
         parts.append(f"{tds} TD")
     if ints > 0:
         parts.append(f"{ints} INT")
-    if rtg is not None:
-        parts.append(f"{rtg:.1f} RTG")
+    parts.append(f"{rtg:.1f} RTG")
     return {
         "playerName": name,
         "teamAbbreviation": team,
@@ -987,11 +970,9 @@ def _schedule_week(row: dict[str, Any]) -> dict[str, Any] | None:
 
 def _schedule_sort_key(row: dict[str, Any]) -> tuple[int, int, str, str, str]:
     week = _schedule_week(row)
-    phase_ord = PHASE_ORDER[week["phase"]] if week else 99
-    week_num = week["number"] if week else 99
     return (
-        phase_ord,
-        week_num,
+        PHASE_ORDER[week["phase"]],
+        week["number"],
         _clean_str(row.get("gameday")) or "",
         _clean_str(row.get("gametime")) or "13:00",
         _clean_str(row.get("game_id")) or "",

@@ -32,7 +32,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
@@ -54,7 +53,7 @@ class TeamLogoLoader(
     private val workDispatcher: CoroutineDispatcher = Dispatchers.Default,
     private val maxMemoryEntries: Int = DEFAULT_MAX_MEMORY_ENTRIES,
     private val maxSizePx: Int = DEFAULT_MAX_SIZE_PX,
-) : AutoCloseable {
+) {
 
     private val scope = CoroutineScope(SupervisorJob() + workDispatcher)
     private val loadGate = Semaphore(MAX_CONCURRENT_LOADS)
@@ -100,11 +99,6 @@ class TeamLogoLoader(
             }.also { inFlight[key] = it }
         }
         return deferred.await()
-    }
-
-    override fun close() {
-        scope.cancel()
-        fetcher.close()
     }
 
     private suspend fun loadFromDiskOrNetwork(url: String): ImageBitmap? {

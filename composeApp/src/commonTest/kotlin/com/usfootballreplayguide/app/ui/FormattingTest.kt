@@ -40,8 +40,8 @@ class FormattingTest {
         id = "g1",
         week = SeasonWeek(2025, SeasonPhase.REGULAR, 3),
         kickoff = Instant.parse(kickoff),
-        home = Team("1", "SEA", "Seattle Seahawks", "Seahawks"),
-        away = Team("2", "SF", "San Francisco 49ers", "49ers"),
+        home = Team("SEA", "Seattle Seahawks"),
+        away = Team("SF", "San Francisco 49ers"),
         status = status,
     )
 
@@ -66,7 +66,7 @@ class FormattingTest {
         )
 
         val inProgress =
-            stubGame(GameStatus(state = GameState.IN_PROGRESS, period = 5, wentToOvertime = true))
+            stubGame(GameStatus(state = GameState.IN_PROGRESS, wentToOvertime = true))
         assertEquals(
             "En cours",
             Formatting.statusLabel(inProgress, revealed = false, utc, now = afterKickoff),
@@ -77,7 +77,7 @@ class FormattingTest {
         )
 
         val finalOt = stubGame(
-            GameStatus(state = GameState.FINAL, period = 5, wentToOvertime = true),
+            GameStatus(state = GameState.FINAL, wentToOvertime = true),
         )
         assertEquals(
             "Terminé",
@@ -88,7 +88,7 @@ class FormattingTest {
             Formatting.statusLabel(finalOt, revealed = true, utc, now = afterFourHours),
         )
 
-        val finalReg = stubGame(GameStatus(state = GameState.FINAL, period = 4))
+        val finalReg = stubGame(GameStatus(state = GameState.FINAL))
         assertEquals(
             "Terminé",
             Formatting.statusLabel(finalReg, revealed = true, utc, now = afterFourHours),
@@ -107,14 +107,11 @@ class FormattingTest {
     }
 
     @Test
-    fun `formats decimals safely including negatives and non-finite inputs`() {
+    fun `formats decimals including negatives`() {
         assertEquals("84.3", Formatting.decimal(84.26, 1))
         assertEquals("1.05", Formatting.decimal(1.05, 2))
         assertEquals("-12.4", Formatting.decimal(-12.36, 1))
         assertEquals("0.0", Formatting.decimal(-0.04, 1))
         assertEquals("7", Formatting.decimal(6.6, 0))
-        assertEquals("0.0", Formatting.decimal(Double.NaN, 1))
-        assertEquals("0.00", Formatting.decimal(Double.POSITIVE_INFINITY, 2))
-        assertEquals("0", Formatting.decimal(Double.NEGATIVE_INFINITY, 0))
     }
 }
