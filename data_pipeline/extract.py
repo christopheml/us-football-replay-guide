@@ -62,7 +62,6 @@ LONG_FOURTH_DOWN_MIN_YARDS = 2
 BIG_PLAY_YARDS = 30
 EXPLOSIVE_PLAY_YARDS = 20
 FINAL_MINUTES_SECONDS = 120
-IN_PROGRESS_WINDOW = timedelta(hours=4)
 
 
 def current_nfl_season(now_utc: datetime) -> int:
@@ -178,10 +177,8 @@ def build_season_feed(
                 "awayScore": away_score,
                 "winnerTeamId": winner_id,
             }
-        elif kickoff_utc <= now < kickoff_utc + IN_PROGRESS_WINDOW:
-            status = {"state": "IN_PROGRESS", "wentToOvertime": False}
-            result = None
         else:
+            # The app derives "in progress" from the kickoff time itself.
             status = {"state": "SCHEDULED", "wentToOvertime": False}
             result = None
 
