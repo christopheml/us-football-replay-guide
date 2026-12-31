@@ -393,13 +393,13 @@ class DefaultGameRepositoryTest {
         assertEquals(1, backend.weekCalls)
 
         // Overwrite with an outdated schema version.
-        cache.putRating(
-            gameId = game.id,
+        val outdated = CachedRating(
             actionScore = first.actionScore,
             insights = first.insights,
-            fetchedAt = clock.current,
             schemaVersion = CachedRating.CURRENT_SCHEMA_VERSION - 1,
+            fetchedAt = clock.current,
         )
+        cache.putWeek(week, listOf(game), mapOf(game.id to outdated), clock.current)
 
         repo.rating(game).getOrThrow()
         assertEquals(2, backend.weekCalls, "outdated schemaVersion must trigger a recompute")
@@ -416,12 +416,12 @@ class DefaultGameRepositoryTest {
         assertEquals(1, backend.weekCalls)
 
         // Simulate a partial rating cached right after the final whistle.
-        cache.putRating(
-            gameId = game.id,
+        val partial = CachedRating(
             actionScore = first.actionScore.copy(missingSignals = listOf(ActionSignal.PUNTS)),
             insights = first.insights,
             fetchedAt = clock.current,
         )
+        cache.putWeek(week, listOf(game), mapOf(game.id to partial), clock.current)
 
         // Within 15-minute partial TTL: still reused.
         clock.current += 10.minutes

@@ -24,9 +24,7 @@ import com.usfootballreplayguide.core.data.cache.CachedRating
 import com.usfootballreplayguide.core.data.cache.CachedSchedule
 import com.usfootballreplayguide.core.data.cache.FeedMetadata
 import com.usfootballreplayguide.core.data.cache.GameDataCache
-import com.usfootballreplayguide.core.model.ActionScore
 import com.usfootballreplayguide.core.model.Game
-import com.usfootballreplayguide.core.model.GameInsights
 import com.usfootballreplayguide.core.model.SeasonWeek
 import com.usfootballreplayguide.core.suspendRunCatching
 import kotlinx.coroutines.Dispatchers
@@ -66,22 +64,6 @@ class FileGameDataCache(private val file: File) : GameDataCache {
     override suspend fun schedule(week: SeasonWeek): CachedSchedule? =
         mutex.withLock { load().schedules[week.key()] }
 
-    override suspend fun putSchedule(week: SeasonWeek, games: List<Game>, fetchedAt: Instant) {
-        mutex.withLock {
-            val current = load()
-            save(
-                current.copy(
-                    schedules = current.schedules + (
-                        week.key() to CachedSchedule(
-                            games,
-                            fetchedAt,
-                        )
-                        ),
-                ),
-            )
-        }
-    }
-
     override suspend fun putWeek(
         week: SeasonWeek,
         games: List<Game>,
@@ -113,30 +95,6 @@ class FileGameDataCache(private val file: File) : GameDataCache {
     override suspend fun rating(gameId: String): CachedRating? =
         mutex.withLock { load().ratings[gameId] }
 
-    override suspend fun putRating(
-        gameId: String,
-        actionScore: ActionScore,
-        insights: GameInsights,
-        fetchedAt: Instant?,
-        schemaVersion: Int,
-    ) {
-        mutex.withLock {
-            val current = load()
-            save(
-                current.copy(
-                    ratings = current.ratings + (
-                        gameId to CachedRating(
-                            actionScore = actionScore,
-                            insights = insights,
-                            schemaVersion = schemaVersion,
-                            fetchedAt = fetchedAt,
-                        )
-                        ),
-                ),
-            )
-        }
-    }
-
     override suspend fun allRatings(): Map<String, CachedRating> = mutex.withLock { load().ratings }
 
     override suspend fun feedMetadata(): FeedMetadata? = mutex.withLock {
@@ -150,13 +108,6 @@ class FileGameDataCache(private val file: File) : GameDataCache {
         mutex.withLock {
             val current = load()
             save(current.copy(metadata = metadata))
-        }
-    }
-
-    override suspend fun clear() {
-        mutex.withLock {
-            snapshot = Snapshot()
-            withContext(Dispatchers.IO) { file.delete() }
         }
     }
 

@@ -38,8 +38,6 @@ interface GameDataCache {
 
     suspend fun schedule(week: SeasonWeek): CachedSchedule?
 
-    suspend fun putSchedule(week: SeasonWeek, games: List<Game>, fetchedAt: Instant)
-
     suspend fun putWeek(
         week: SeasonWeek,
         games: List<Game>,
@@ -51,21 +49,11 @@ interface GameDataCache {
 
     suspend fun rating(gameId: String): CachedRating?
 
-    suspend fun putRating(
-        gameId: String,
-        actionScore: ActionScore,
-        insights: GameInsights,
-        fetchedAt: Instant? = null,
-        schemaVersion: Int = CachedRating.CURRENT_SCHEMA_VERSION,
-    )
-
     suspend fun allRatings(): Map<String, CachedRating>
 
     suspend fun feedMetadata(): FeedMetadata? = null
 
     suspend fun putFeedMetadata(metadata: FeedMetadata) = Unit
-
-    suspend fun clear()
 }
 
 @Serializable
