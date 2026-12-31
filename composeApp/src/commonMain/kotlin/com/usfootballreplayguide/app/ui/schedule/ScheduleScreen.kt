@@ -33,7 +33,6 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -48,13 +47,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.usfootballreplayguide.app.ui.AppIcons
 import com.usfootballreplayguide.app.ui.Formatting
 import com.usfootballreplayguide.app.ui.Strings
+import com.usfootballreplayguide.app.ui.components.CenteredBox
 import com.usfootballreplayguide.app.ui.components.GameCard
+import com.usfootballreplayguide.app.ui.components.LoadError
 import com.usfootballreplayguide.core.data.settings.UserSettings
 import com.usfootballreplayguide.core.model.Game
 import com.usfootballreplayguide.core.model.SeasonWeek
@@ -91,19 +90,10 @@ fun ScheduleScreen(
                     CircularProgressIndicator()
                 }
 
-                state.failed && state.games.isEmpty() -> CenteredBox(bottomInset) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Text(
-                            text = Strings.loadError,
-                            style = MaterialTheme.typography.bodyLarge,
-                            textAlign = TextAlign.Center,
-                        )
-                        Button(onClick = viewModel::refresh) { Text(Strings.retry) }
-                    }
-                }
+                state.failed && state.games.isEmpty() -> LoadError(
+                    bottomPadding = bottomInset,
+                    onRetry = viewModel::refresh,
+                )
 
                 state.games.isEmpty() -> CenteredBox(bottomInset) {
                     Text(Strings.emptyWeek, style = MaterialTheme.typography.bodyLarge)
@@ -210,15 +200,4 @@ private fun WeekSelector(
 internal fun weekSelectorScrollIndex(weeks: List<SeasonWeek>, selected: SeasonWeek?): Int? {
     val index = weeks.indexOf(selected)
     return if (index >= 0) (index - 1).coerceAtLeast(0) else null
-}
-
-@Composable
-private fun CenteredBox(bottomPadding: Dp, content: @Composable () -> Unit) {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(bottom = bottomPadding)
-            .padding(32.dp),
-        contentAlignment = Alignment.Center,
-    ) { content() }
 }

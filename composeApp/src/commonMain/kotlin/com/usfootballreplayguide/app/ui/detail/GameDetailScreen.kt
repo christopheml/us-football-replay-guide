@@ -60,6 +60,7 @@ import androidx.compose.ui.unit.dp
 import com.usfootballreplayguide.app.ui.AppIcons
 import com.usfootballreplayguide.app.ui.Formatting
 import com.usfootballreplayguide.app.ui.Strings
+import com.usfootballreplayguide.app.ui.components.SectionCard
 import com.usfootballreplayguide.app.ui.components.TeamCrest
 import com.usfootballreplayguide.app.ui.components.VerdictIndicator
 import com.usfootballreplayguide.app.ui.components.onVerdictContainerColor
@@ -160,26 +161,15 @@ fun GameDetailScreen(
 
 @Composable
 private fun Header(game: Game, revealed: Boolean) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
-    ) {
-        Column(
-            modifier = Modifier.padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            TeamLine(game.away, game.result?.awayScore, game.status.isFinal, revealed)
-            TeamLine(game.home, game.result?.homeScore, game.status.isFinal, revealed)
-            Text(
-                text = Formatting.dayAndTime(game.kickoff) + " · " +
-                    Formatting.statusLabel(game, revealed = revealed),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+    SectionCard(spacing = 14.dp) {
+        TeamLine(game.away, game.result?.awayScore, game.status.isFinal, revealed)
+        TeamLine(game.home, game.result?.homeScore, game.status.isFinal, revealed)
+        Text(
+            text = Formatting.dayAndTime(game.kickoff) + " · " +
+                Formatting.statusLabel(game, revealed = revealed),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
@@ -383,52 +373,41 @@ private fun StatsCard(insights: GameInsights) {
         }
     }
 
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
-    ) {
-        Column(
-            modifier = Modifier.padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+    SectionCard(spacing = 12.dp) {
+        Text(Strings.revealedHighlightsTitle, style = MaterialTheme.typography.titleSmall)
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text(Strings.revealedHighlightsTitle, style = MaterialTheme.typography.titleSmall)
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                stats.forEach { (label, value) ->
-                    Surface(
-                        shape = MaterialTheme.shapes.medium,
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    ) {
-                        Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
-                            Text(value, style = MaterialTheme.typography.titleMedium)
-                            Text(
-                                text = label,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                }
-            }
-            if (insights.standoutPerformances.isNotEmpty()) {
-                insights.standoutPerformances.take(4).forEach { performance ->
-                    Row(modifier = Modifier.fillMaxWidth()) {
+            stats.forEach { (label, value) ->
+                Surface(
+                    shape = MaterialTheme.shapes.medium,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                ) {
+                    Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                        Text(value, style = MaterialTheme.typography.titleMedium)
                         Text(
-                            text = "${performance.playerName} (${performance.teamAbbreviation})",
-                            style = MaterialTheme.typography.bodyMedium,
-                            modifier = Modifier.weight(1f),
-                        )
-                        Text(
-                            text = performance.statLine,
-                            style = MaterialTheme.typography.bodySmall,
+                            text = label,
+                            style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
+                }
+            }
+        }
+        if (insights.standoutPerformances.isNotEmpty()) {
+            insights.standoutPerformances.take(4).forEach { performance ->
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        text = "${performance.playerName} (${performance.teamAbbreviation})",
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        text = performance.statLine,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
         }
@@ -437,21 +416,10 @@ private fun StatsCard(insights: GameInsights) {
 
 @Composable
 private fun InfoCard(game: Game) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
-    ) {
-        Column(
-            modifier = Modifier.padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Text(Strings.gameInfoTitle, style = MaterialTheme.typography.titleSmall)
-            InfoRow(Strings.kickoffLabel, Formatting.dayAndTime(game.kickoff))
-            game.venue?.let { InfoRow(Strings.venueLabel, it) }
-        }
+    SectionCard(spacing = 8.dp) {
+        Text(Strings.gameInfoTitle, style = MaterialTheme.typography.titleSmall)
+        InfoRow(Strings.kickoffLabel, Formatting.dayAndTime(game.kickoff))
+        game.venue?.let { InfoRow(Strings.venueLabel, it) }
     }
 }
 
