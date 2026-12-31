@@ -174,12 +174,14 @@ private fun WeekSelector(
     onRefresh: () -> Unit,
 ) {
     if (weeks.isEmpty()) return
-    val listState = rememberLazyListState()
+    val listState = rememberLazyListState(
+        initialFirstVisibleItemIndex = weekSelectorScrollIndex(weeks, selected) ?: 0,
+    )
 
-    // Follow the selection, so the current week is visible when the screen opens.
-    LaunchedEffect(selected) {
-        val index = weeks.indexOf(selected)
-        if (index >= 0) listState.animateScrollToItem(index)
+    // Keep the previous week first so the selected week sits second and recent weeks need no scroll.
+    LaunchedEffect(weeks, selected) {
+        val targetIndex = weekSelectorScrollIndex(weeks, selected)
+        if (targetIndex != null) listState.animateScrollToItem(targetIndex)
     }
 
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -201,6 +203,15 @@ private fun WeekSelector(
             Icon(AppIcons.Refresh, contentDescription = Strings.refresh)
         }
     }
+}
+
+/**
+ * Computes the first visible item index so the selected week appears as the second visible chip,
+ * keeping the previous week immediately accessible on the left without horizontal scrolling.
+ */
+internal fun weekSelectorScrollIndex(weeks: List<SeasonWeek>, selected: SeasonWeek?): Int? {
+    val index = weeks.indexOf(selected)
+    return if (index >= 0) (index - 1).coerceAtLeast(0) else null
 }
 
 @Composable
