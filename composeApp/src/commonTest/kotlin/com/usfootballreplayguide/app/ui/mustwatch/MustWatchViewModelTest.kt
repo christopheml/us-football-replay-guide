@@ -178,12 +178,12 @@ class MustWatchViewModelTest {
             vm.sync()
             assertFalse(vm.state.value.loading, "sync must not flash a loader when games are shown")
             advanceUntilIdle()
-            assertEquals(listOf("g2", "g1"), vm.state.value.games.map { it.id })
+            assertEquals(listOf("g1", "g2"), vm.state.value.games.map { it.id })
 
             failNext = true
             vm.sync()
             advanceUntilIdle()
             assertFalse(vm.state.value.failed)
-            assertEquals(listOf("g2", "g1"), vm.state.value.games.map { it.id })
+            assertEquals(listOf("g1", "g2"), vm.state.value.games.map { it.id })
         }
 }

@@ -38,8 +38,8 @@ import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
 
 /**
- * The shortlist: everything played over the past week, best first. This is the screen the morning
- * notification opens onto.
+ * The shortlist: everything played over the past week, ranked best first by the screen. This is
+ * the screen the morning notification opens onto.
  */
 class MustWatchViewModel(
     private val repository: GameRepository,
@@ -105,18 +105,7 @@ class MustWatchViewModel(
                 .distinctBy { it.id }
                 .filter { it.isRateable && it.kickoff >= since }
 
-            if (games.isEmpty()) {
-                _state.update { it.copy(games = emptyList(), loading = false, failed = false) }
-                return@launch
-            }
-
-            _state.update {
-                it.copy(
-                    games = games.sortedByDescending { game -> game.kickoff },
-                    loading = false,
-                    failed = false,
-                )
-            }
+            _state.update { it.copy(games = games, loading = false, failed = false) }
         }
     }
 
