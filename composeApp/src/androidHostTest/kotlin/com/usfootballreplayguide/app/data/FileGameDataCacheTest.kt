@@ -214,22 +214,23 @@ class FileGameDataCacheTest {
         }
 
     @Test
-    fun `persists feed metadata and falls back to schedule fetchedAt when absent`() = runTest {
-        val file = tempCacheFile()
-        val writer = FileGameDataCache(file)
-        writer.putSchedule(week, listOf(sampleGame()), fetchedAt)
+    fun `persists feed metadata and falls back to schedule fetchedAt when absent`() =
+        withTempDir { dir ->
+            val file = File(dir, "game-cache.json")
+            val writer = FileGameDataCache(file)
+            writer.putSchedule(week, listOf(sampleGame()), fetchedAt)
 
-        val legacyReader = FileGameDataCache(file)
-        assertEquals(
-            FeedMetadata(fetchedAt = fetchedAt, generatedAt = null),
-            legacyReader.feedMetadata(),
-        )
+            val legacyReader = FileGameDataCache(file)
+            assertEquals(
+                FeedMetadata(fetchedAt = fetchedAt, generatedAt = null),
+                legacyReader.feedMetadata(),
+            )
 
-        val generatedAt = Instant.parse("2025-09-22T00:45:00Z")
-        val updated = FeedMetadata(fetchedAt = fetchedAt, generatedAt = generatedAt)
-        writer.putFeedMetadata(updated)
+            val generatedAt = Instant.parse("2025-09-22T00:45:00Z")
+            val updated = FeedMetadata(fetchedAt = fetchedAt, generatedAt = generatedAt)
+            writer.putFeedMetadata(updated)
 
-        val reader = FileGameDataCache(file)
-        assertEquals(updated, reader.feedMetadata())
-    }
+            val reader = FileGameDataCache(file)
+            assertEquals(updated, reader.feedMetadata())
+        }
 }
