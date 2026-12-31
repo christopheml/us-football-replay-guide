@@ -86,12 +86,9 @@ object Formatting {
 
     fun hourLabel(hour: Int): String = "${hour.toString().padStart(2, '0')}:00"
 
-    /** Formats a finite number with fixed [decimals] places, falling back to zero on non-finite values. */
+    /** Formats a number with fixed [decimals] places. */
     fun decimal(value: Double, decimals: Int = 1): String {
         require(decimals >= 0) { "decimals must be non-negative" }
-        if (!value.isFinite()) {
-            return if (decimals == 0) "0" else "0.${"0".repeat(decimals)}"
-        }
         if (decimals == 0) return value.roundToLong().toString()
         var factor = 1L
         repeat(decimals) { factor *= 10L }

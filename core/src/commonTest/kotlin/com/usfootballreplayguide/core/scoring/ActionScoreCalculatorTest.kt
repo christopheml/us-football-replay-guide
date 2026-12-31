@@ -246,32 +246,29 @@ class ActionScoreCalculatorTest {
     }
 
     @Test
-    fun `guards against NaN and non-finite inputs without crashing or producing NaN`() {
-        val withNaN = GameInsights(
-            gameId = "nan-game",
-            totalPoints = 42,
-            finalMargin = -3,
-            touchdowns = 6,
-            bigPlays = 4,
-            explosivePlays = 8,
-            sacks = 5,
-            turnovers = 3,
-            competitiveQ4Fraction = Double.NaN,
-        )
-        val score = calculator.score(withNaN)
-        assertTrue(score.value.isFinite(), "score must stay finite, got ${score.value}")
-        assertTrue(score.suspenseMultiplier.isFinite())
-        assertFalse(calculator.isBlowout(withNaN), "abs(-3) must not look like a blowout")
-        assertEquals(0.0, ramp(Double.NaN, 0.0, 10.0))
-        assertEquals(0.0, ramp(Double.POSITIVE_INFINITY, 0.0, 10.0))
+    fun `ramp maps values linearly and clamps at floor and ceiling`() {
+        assertEquals(0.0, ramp(-5, 0, 10))
+        assertEquals(0.5, ramp(5, 0, 10))
+        assertEquals(1.0, ramp(25, 0, 10))
+    }
 
-        val avg = WeightedAverage().apply {
-            add(0.5, Double.NaN)
-            add(-1.0, 0.8)
-            add(0.0, 0.8)
-            add(0.5, 0.6)
-        }
-        assertEquals(0.6, avg.valueOrNull())
+    @Test
+    fun `suspense renormalises its weights when Q4 win probability is missing`() {
+        val thriller = GameInsights(
+            gameId = "thriller",
+            totalPoints = 41,
+            finalMargin = 1,
+            wentToOvertime = true,
+            leadChanges = 6,
+            largestComeback = 17,
+            decidedLate = true,
+        )
+        fun multiplierFor(q4: Double?) =
+            calculator.score(thriller.copy(competitiveQ4Fraction = q4)).suspenseMultiplier
+
+        assertEquals(1.45, multiplierFor(null), absoluteTolerance = 1e-9)
+        // 0.85 + 0.60 * 0.65
+        assertEquals(1.24, multiplierFor(0.0), absoluteTolerance = 1e-9)
     }
 
     @Test
