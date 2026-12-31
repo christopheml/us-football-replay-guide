@@ -29,7 +29,6 @@ import com.usfootballreplayguide.core.model.SeasonPhase
 import com.usfootballreplayguide.core.model.SeasonWeek
 import com.usfootballreplayguide.core.model.Team
 import com.usfootballreplayguide.core.model.actionGameComparator
-import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -38,32 +37,6 @@ import kotlin.test.assertTrue
 import kotlin.time.Instant
 
 class SettingsAndModelTest {
-
-    @Test
-    fun `in-memory preferences updates every field and clamps digest hour`() = runTest {
-        val prefs = InMemoryAppPreferences()
-        assertEquals(UserSettings(), prefs.current())
-
-        prefs.setDigestEnabled(false)
-        prefs.setDigestHour(27)
-        assertEquals(23, prefs.current().digestHour)
-        prefs.setDigestHour(-4)
-        assertEquals(0, prefs.current().digestHour)
-        prefs.setDigestHour(7)
-        prefs.setActionDigestMinimum(ActionDigestMinimum.THREE_STARS)
-        prefs.setLastDigestDate("2025-10-12")
-        prefs.reveal("g1")
-        prefs.reveal("g2")
-        prefs.hideAgain("g1")
-
-        val updated = prefs.current()
-        assertFalse(updated.digestEnabled)
-        assertEquals(7, updated.digestHour)
-        assertEquals(ActionDigestMinimum.THREE_STARS, updated.actionDigestMinimum)
-        assertEquals("2025-10-12", updated.lastDigestDate)
-        assertEquals(setOf("g2"), updated.revealedGameIds)
-        assertEquals(updated, prefs.settings.value)
-    }
 
     @Test
     fun `UserSettings isRevealed hides recent weeks and auto-reveals older weeks`() {

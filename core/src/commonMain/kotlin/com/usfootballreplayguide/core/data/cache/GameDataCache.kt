@@ -28,7 +28,7 @@ import kotlinx.serialization.Serializable
 import kotlin.time.Instant
 
 /**
- * Persistence contract for everything the app fetches. Implemented in memory here and backed by
+ * Persistence contract for everything the app fetches. Backed by
  * a file on Android, which keeps `core` free of any platform storage API.
  *
  * A finished week never changes, so caching it lets the season view and the morning digest work

@@ -129,27 +129,12 @@ class MustWatchDigestTest {
         ).forYesterday(timeZone).getOrThrow()
 
         assertEquals(
-            listOf("KC @ BUF", "GB @ DET", "SF @ SEA"),
-            withHighlights.games.map { it.matchup },
-        )
-    }
-
-    @Test
-    fun `entries only expose spoiler-free matchup and verdict`() = runTest {
-        val digest = MustWatchDigest(
-            repository = FakeRepository(games),
-            preferences = InMemoryAppPreferences(
-                UserSettings(actionDigestMinimum = ActionDigestMinimum.HIGHLIGHTS),
-            ),
-        ).forYesterday(timeZone).getOrThrow()
-
-        assertEquals(
             listOf(
                 MustWatchDigest.Entry("KC @ BUF", ActionVerdict.WATCH_THREE_STARS),
                 MustWatchDigest.Entry("GB @ DET", ActionVerdict.WATCH_ONE_STAR),
                 MustWatchDigest.Entry("SF @ SEA", ActionVerdict.HIGHLIGHTS_ONLY),
             ),
-            digest.games,
+            withHighlights.games,
         )
     }
 

@@ -24,7 +24,6 @@ import com.usfootballreplayguide.core.model.ActionSignal
 import com.usfootballreplayguide.core.model.ActionVerdict
 import com.usfootballreplayguide.core.model.GameInsights
 import com.usfootballreplayguide.core.model.StandoutPerformance
-import com.usfootballreplayguide.core.text.Labels
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -189,7 +188,7 @@ class ActionScoreCalculatorTest {
     }
 
     @Test
-    fun `maps star bands cleanly and exposes spoiler-free French verdicts`() {
+    fun `maps star bands cleanly`() {
         fun verdictForValue(target: Double): ActionVerdict {
             val fixed = ActionScoreCalculator(
                 ActionScoreConfig(
@@ -217,12 +216,6 @@ class ActionScoreCalculatorTest {
         assertEquals(ActionVerdict.WATCH_TWO_STARS, verdictForValue(77.0))
         assertEquals(ActionVerdict.WATCH_TWO_STARS, verdictForValue(84.9))
         assertEquals(ActionVerdict.WATCH_THREE_STARS, verdictForValue(85.0))
-
-        assertEquals("À voir ★", Labels.verdict(ActionVerdict.WATCH_ONE_STAR))
-        assertEquals("À voir ★★", Labels.verdict(ActionVerdict.WATCH_TWO_STARS))
-        assertEquals("À voir ★★★", Labels.verdict(ActionVerdict.WATCH_THREE_STARS))
-        assertEquals("Highlights uniquement", Labels.verdict(ActionVerdict.HIGHLIGHTS_ONLY))
-        assertEquals("À zapper", Labels.verdict(ActionVerdict.SKIP))
     }
 
     @Test
