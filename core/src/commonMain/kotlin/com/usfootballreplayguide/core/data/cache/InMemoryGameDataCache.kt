@@ -34,6 +34,7 @@ class InMemoryGameDataCache : GameDataCache {
     private val mutex = Mutex()
     private val schedules = mutableMapOf<SeasonWeek, CachedSchedule>()
     private val ratings = mutableMapOf<String, CachedRating>()
+    private var metadata: FeedMetadata? = null
 
     override suspend fun schedule(week: SeasonWeek): CachedSchedule? = mutex.withLock {
         schedules[week]
@@ -84,10 +85,17 @@ class InMemoryGameDataCache : GameDataCache {
         ratings.toMap()
     }
 
+    override suspend fun feedMetadata(): FeedMetadata? = mutex.withLock { metadata }
+
+    override suspend fun putFeedMetadata(metadata: FeedMetadata) {
+        mutex.withLock { this.metadata = metadata }
+    }
+
     override suspend fun clear() {
         mutex.withLock {
             schedules.clear()
             ratings.clear()
+            metadata = null
         }
     }
 }

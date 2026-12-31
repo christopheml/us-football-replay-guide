@@ -21,6 +21,7 @@
 package com.usfootballreplayguide.app.data
 
 import com.usfootballreplayguide.core.data.cache.CachedRating
+import com.usfootballreplayguide.core.data.cache.FeedMetadata
 import com.usfootballreplayguide.core.model.ActionScore
 import com.usfootballreplayguide.core.model.ActionScoreLine
 import com.usfootballreplayguide.core.model.ActionSignal
@@ -211,4 +212,24 @@ class FileGameDataCacheTest {
             assertEquals(listOf(newGame1, newGame2), reader.schedule(week)?.games)
             assertEquals(setOf(newGame1.id, newGame2.id), reader.allRatings().keys)
         }
+
+    @Test
+    fun `persists feed metadata and falls back to schedule fetchedAt when absent`() = runTest {
+        val file = tempCacheFile()
+        val writer = FileGameDataCache(file)
+        writer.putSchedule(week, listOf(sampleGame()), fetchedAt)
+
+        val legacyReader = FileGameDataCache(file)
+        assertEquals(
+            FeedMetadata(fetchedAt = fetchedAt, generatedAt = null),
+            legacyReader.feedMetadata(),
+        )
+
+        val generatedAt = Instant.parse("2025-09-22T00:45:00Z")
+        val updated = FeedMetadata(fetchedAt = fetchedAt, generatedAt = generatedAt)
+        writer.putFeedMetadata(updated)
+
+        val reader = FileGameDataCache(file)
+        assertEquals(updated, reader.feedMetadata())
+    }
 }

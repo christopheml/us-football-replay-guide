@@ -125,7 +125,9 @@ fun App(mustWatchTrigger: Int = 0) {
                     composable(Routes.SETTINGS) {
                         val graph = AppServices.graph
                         SettingsScreen(
-                            viewModel = viewModel { SettingsViewModel(graph.preferences) },
+                            viewModel = viewModel {
+                                SettingsViewModel(graph.preferences, graph.repository)
+                            },
                             onBack = { navController.popBackStack() },
                         )
                     }

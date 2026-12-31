@@ -22,6 +22,7 @@ package com.usfootballreplayguide.app.data
 
 import com.usfootballreplayguide.core.data.cache.CachedRating
 import com.usfootballreplayguide.core.data.cache.CachedSchedule
+import com.usfootballreplayguide.core.data.cache.FeedMetadata
 import com.usfootballreplayguide.core.data.cache.GameDataCache
 import com.usfootballreplayguide.core.model.ActionScore
 import com.usfootballreplayguide.core.model.Game
@@ -59,6 +60,7 @@ class FileGameDataCache(private val file: File) : GameDataCache {
     private data class Snapshot(
         val schedules: Map<String, CachedSchedule> = emptyMap(),
         val ratings: Map<String, CachedRating> = emptyMap(),
+        val metadata: FeedMetadata? = null,
     )
 
     override suspend fun schedule(week: SeasonWeek): CachedSchedule? =
@@ -136,6 +138,20 @@ class FileGameDataCache(private val file: File) : GameDataCache {
     }
 
     override suspend fun allRatings(): Map<String, CachedRating> = mutex.withLock { load().ratings }
+
+    override suspend fun feedMetadata(): FeedMetadata? = mutex.withLock {
+        val current = load()
+        current.metadata ?: current.schedules.values.maxOfOrNull { it.fetchedAt }?.let {
+            FeedMetadata(fetchedAt = it)
+        }
+    }
+
+    override suspend fun putFeedMetadata(metadata: FeedMetadata) {
+        mutex.withLock {
+            val current = load()
+            save(current.copy(metadata = metadata))
+        }
+    }
 
     override suspend fun clear() {
         mutex.withLock {
@@ -218,7 +234,7 @@ class FileGameDataCache(private val file: File) : GameDataCache {
         val keptRatings = ratings.filterKeys { gameId ->
             gameId !in droppedGameIds && !gameId.isFromOlderSeason(latestSeason)
         }
-        return Snapshot(schedules = keptSchedules, ratings = keptRatings)
+        return Snapshot(schedules = keptSchedules, ratings = keptRatings, metadata = metadata)
     }
 
     private fun String.isFromOlderSeason(latestSeason: Int): Boolean {

@@ -61,8 +61,15 @@ interface GameDataCache {
 
     suspend fun allRatings(): Map<String, CachedRating>
 
+    suspend fun feedMetadata(): FeedMetadata? = null
+
+    suspend fun putFeedMetadata(metadata: FeedMetadata) = Unit
+
     suspend fun clear()
 }
+
+@Serializable
+data class FeedMetadata(val fetchedAt: Instant? = null, val generatedAt: Instant? = null)
 
 @Serializable
 data class CachedSchedule(val games: List<Game>, val fetchedAt: Instant)

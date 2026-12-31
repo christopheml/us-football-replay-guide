@@ -31,6 +31,8 @@ import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.OutOfQuotaPolicy
 import androidx.work.WorkManager
+import com.usfootballreplayguide.app.ui.settings.MAX_DIGEST_HOUR
+import com.usfootballreplayguide.app.ui.settings.MIN_DIGEST_HOUR
 import com.usfootballreplayguide.core.data.settings.UserSettings
 import com.usfootballreplayguide.core.domain.DigestTiming
 import kotlinx.datetime.TimeZone
@@ -64,7 +66,7 @@ object DigestScheduler {
             return
         }
         val triggerAt = DigestTiming.nextTrigger(
-            hour = settings.digestHour,
+            hour = settings.digestHour.coerceIn(MIN_DIGEST_HOUR, MAX_DIGEST_HOUR),
             now = Clock.System.now(),
             timeZone = TimeZone.currentSystemDefault(),
         ).toEpochMilliseconds()

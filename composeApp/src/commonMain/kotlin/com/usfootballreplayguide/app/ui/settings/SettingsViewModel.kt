@@ -23,17 +23,27 @@ package com.usfootballreplayguide.app.ui.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.usfootballreplayguide.app.platform.syncDigestSchedule
+import com.usfootballreplayguide.core.data.GameRepository
+import com.usfootballreplayguide.core.data.cache.FeedMetadata
 import com.usfootballreplayguide.core.data.settings.ActionDigestMinimum
 import com.usfootballreplayguide.core.data.settings.AppPreferences
 import com.usfootballreplayguide.core.data.settings.UserSettings
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-class SettingsViewModel(private val preferences: AppPreferences) : ViewModel() {
+class SettingsViewModel(
+    private val preferences: AppPreferences,
+    private val repository: GameRepository,
+) : ViewModel() {
 
-    data class UiState(val settings: UserSettings = UserSettings(), val loaded: Boolean = false)
+    data class UiState(
+        val settings: UserSettings = UserSettings(),
+        val feedMetadata: FeedMetadata? = null,
+        val loaded: Boolean = false,
+    )
 
     private val _state = MutableStateFlow(UiState())
     val state: StateFlow<UiState> = _state.asStateFlow()
@@ -41,8 +51,12 @@ class SettingsViewModel(private val preferences: AppPreferences) : ViewModel() {
     init {
         viewModelScope.launch {
             preferences.settings.collect { settings ->
-                _state.value = UiState(settings = settings, loaded = true)
+                _state.update { it.copy(settings = settings, loaded = true) }
             }
+        }
+        viewModelScope.launch {
+            val metadata = repository.feedMetadata()
+            _state.update { it.copy(feedMetadata = metadata) }
         }
     }
 
